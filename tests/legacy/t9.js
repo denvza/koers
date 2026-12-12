@@ -1,0 +1,30 @@
+const KPS_URL = process.env.KPS_URL || require('url').pathToFileURL(require('path').resolve(__dirname, '../../dist/koers-per-seconde.html')).href;
+const {chromium}=require('playwright');
+(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1000,height:450},deviceScaleFactor:2});
+const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
+await p.addInitScript(()=>{
+  localStorage.setItem('kps',JSON.stringify({coin:'BTC',quote:'USDT',iv:15,range:1800,tab:'chartView'}));
+  const now=Math.floor(Date.now()/1000)*1000; let price=97000;
+  const sec={'1s':1,'1m':60,'5m':300};
+  const mk=(end,iv)=>{const ms=sec[iv]*1000;end=Math.floor(end/ms)*ms;const out=[];let pr=price;for(let i=999;i>=0;i--){const t=end-i*ms;const o=pr;pr+=(Math.random()-.5)*6*Math.sqrt(sec[iv]);const c=pr;out.push([t,o+'',Math.max(o,c)+2+'',Math.min(o,c)-2+'',c+'','1',t+ms-1,'0',5,'0','0','0'])}return out};
+  window.fetch=async(u)=>{ if(u.includes('exchangeInfo')) return {json:async()=>({symbols:[{filters:[{filterType:'PRICE_FILTER',tickSize:'0.01'}]}]})};
+    const iv=/interval=(\w+)/.exec(u)[1]; const m=/endTime=(\d+)/.exec(u);return {json:async()=>mk(m?+m[1]:now,iv)}};
+  window.WebSocket=class{constructor(){setTimeout(()=>this.onopen&&this.onopen(),50)}close(){}};
+});
+await p.goto(KPS_URL);await p.waitForTimeout(1500);
+await p.click('#pen');
+await p.click('#dtools [data-tool=trend]');await p.mouse.click(150,300);await p.mouse.move(500,150);await p.waitForTimeout(100);
+await p.screenshot({path:'d-preview.png'});
+await p.mouse.click(700,140);
+await p.click('#dtools [data-tool=h]');await p.mouse.click(400,250);
+await p.click('#dcol');await p.click('#dtools [data-tool=v]');await p.mouse.click(600,250);
+// drag-trend
+await p.click('#dtools [data-tool=trend]');await p.mouse.move(100,120);await p.mouse.down();await p.mouse.move(400,330,{steps:6});await p.mouse.up();
+await p.waitForTimeout(300);
+console.log('draws',await p.evaluate(()=>localStorage.getItem('kps-draw').length));
+await p.screenshot({path:'d-lines.png'});
+await p.click('#ivs [data-s="5"]');await p.waitForTimeout(1200);
+await p.screenshot({path:'d-5s.png'});
+await p.click('#dtools [data-tool=erase]');await p.mouse.click(400,250);await p.waitForTimeout(300);
+console.log('after erase',JSON.parse(await p.evaluate(()=>localStorage.getItem('kps-draw'))).BTCUSDT.length);
+console.log('errors:',errs);await b.close()})();

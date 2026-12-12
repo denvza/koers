@@ -1,0 +1,274 @@
+package nl.koers.seconde;
+
+import android.app.Notification;
+import android.app.NotificationManager;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.os.IBinder;
+import android.os.PowerManager;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.LinkedHashSet;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** Checks the saved price alarms every few seconds, also when the app is closed. */
+public class AlarmService extends Service {
+    static final int ID = 42;
+    static String[] HOSTS = {"https://api.binance.com", "https://data-api.binance.vision"};
+    private long lastRsi;
+    private volatile boolean running;
+    private Thread worker;
+    private PowerManager.WakeLock lock;
+    private int shownCount = -1;
+
+    static SharedPreferences prefs(Context c) { return c.getSharedPreferences("koers", MODE_PRIVATE); }
+
+    static int activeCount(Context c) {
+        try {
+            JSONArray a = new JSONArray(prefs(c).getString("alarms", "[]"));
+            int n = 0;
+            for (int i = 0; i < a.length(); i++) if (!isFired(a.getJSONObject(i))) n++;
+            return n;
+        } catch (Exception e) { return 0; }
+    }
+
+    static boolean isFired(JSONObject o) { return o.has("fired") && !o.isNull("fired") && o.optLong("fired", 0) > 0; }
+
+    @Override public IBinder onBind(Intent i) { return null; }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        Notifs.channels(this);
+        startForeground(ID, watchNotification(activeCount(this)));
+        if (worker == null) {
+            running = true;
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            lock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "koers:alarm");
+            lock.acquire();
+            worker = new Thread(new Runnable() { public void run() { loop(); } }, "alarm");
+            worker.start();
+        }
+        return START_STICKY;
+    }
+
+    private Notification watchNotification(int n) {
+        String text = n == 1 ? "1 alarm wordt bewaakt, ook als de app dicht is" : n + " alarmen worden bewaakt, ook als de app dicht is";
+        return Notifs.builder(this, Notifs.WATCH, "Alarm actief", text).setOngoing(true).build();
+    }
+
+    private void loop() {
+        while (running) {
+            try {
+                JSONArray a;
+                synchronized (AlarmService.class) { a = new JSONArray(prefs(this).getString("alarms", "[]")); }
+                Set<String> syms = new LinkedHashSet<String>();
+                for (int i = 0; i < a.length(); i++) {
+                    JSONObject o = a.getJSONObject(i);
+                    if (!isFired(o)) syms.add(o.getString("s"));
+                }
+                if (syms.isEmpty()) { stopSelf(); break; }
+                int n = activeCount(this);
+                if (n != shownCount) {
+                    shownCount = n;
+                    ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(ID, watchNotification(n));
+                }
+                // while the app is on screen it checks the alarms itself
+                if (!MainActivity.foreground) check(syms);
+            } catch (Exception e) { }
+            try { Thread.sleep(5000); } catch (InterruptedException e) { break; }
+        }
+    }
+
+    private void check(Set<String> syms) throws Exception {
+        // RSI alarms need candles, so they are checked every 15 seconds instead of every 5
+        Map<String, Double> rsi = new HashMap<String, Double>();
+        if (System.currentTimeMillis() - lastRsi >= 14000) {
+            lastRsi = System.currentTimeMillis();
+            JSONArray a0;
+            synchronized (AlarmService.class) { a0 = new JSONArray(prefs(this).getString("alarms", "[]")); }
+            for (int i = 0; i < a0.length(); i++) {
+                JSONObject o = a0.getJSONObject(i);
+                if (isFired(o) || !"rsi".equals(o.optString("k"))) continue;
+                String key = rsiKey(o);
+                if (!rsi.containsKey(key)) rsi.put(key, rsiFor(o.getString("s"), o.getInt("iv"), o.optInt("len", 14)));
+            }
+        }
+        Map<String, Double> prices = fetch(syms);
+        if (prices.isEmpty() && rsi.isEmpty()) return;
+        synchronized (AlarmService.class) {
+            JSONArray a = new JSONArray(prefs(this).getString("alarms", "[]"));
+            boolean changed = false;
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.getJSONObject(i);
+                if (isFired(o)) continue;
+                boolean isRsi = "rsi".equals(o.optString("k"));
+                Double now = isRsi ? rsi.get(rsiKey(o)) : prices.get(o.getString("s"));
+                if (now == null) continue;
+                double p = o.getDouble("p");
+                boolean up = o.getBoolean("up");
+                if (isRsi && (up ? now >= p : now <= p)) {
+                    o.put("fired", System.currentTimeMillis());
+                    changed = true;
+                    String lv = p == Math.floor(p) ? num(p, 0) : num(p, 1);
+                    String msg = o.getString("s") + " RSI " + o.optInt("len", 14) + " (" + o.optString("lab") + ") is "
+                            + (up ? "boven " : "onder ") + lv + " gekomen (nu " + num(now, 1) + ")";
+                    Notifs.alarm(this, "RSI-alarm " + o.getString("s"), msg);
+                    continue;
+                }
+                if (isRsi) continue;
+                if (up ? now >= p : now <= p) {
+                    o.put("fired", System.currentTimeMillis());
+                    changed = true;
+                    int d = o.optInt("d", 2);
+                    String msg = o.getString("s") + " is " + (up ? "boven " : "onder ") + num(p, d) + " gekomen (nu " + num(now, d) + ")";
+                    Notifs.alarm(this, "Prijsalarm " + o.getString("s"), msg);
+                }
+            }
+            if (changed) prefs(this).edit().putString("alarms", a.toString()).commit();
+        }
+    }
+
+    private static String rsiKey(JSONObject o) {
+        return o.optString("s") + "|" + o.optInt("iv") + "|" + o.optInt("len", 14);
+    }
+
+    private static final int[] NAT = {60, 180, 300, 900, 1800, 3600, 7200, 14400, 43200, 86400, 604800};
+    private static final String[] NAT_S = {"1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "12h", "1d", "1w"};
+
+    /** RSI (Wilder) of the latest candle, the same way the app computes it. Null when there is too little data. */
+    static Double rsiFor(String sym, int iv, int len) {
+        String nat = null;
+        for (int i = 0; i < NAT.length; i++) if (NAT[i] == iv) nat = NAT_S[i];
+        int need = len * 4 + 2;
+        List<double[]> rows;
+        if (nat != null) {
+            rows = klines(sym, nat, Math.min(1000, Math.max(need, len * 10)), 0);
+            if (rows == null) return null;
+        } else {
+            List<double[]> all = new ArrayList<double[]>();
+            long end = 0;
+            for (int pg = 0; pg < 8; pg++) {
+                List<double[]> r = klines(sym, "1s", 1000, end);
+                if (r == null || r.isEmpty()) break;
+                all.addAll(0, r);
+                end = (long) r.get(0)[0] - 1;
+                if ((all.get(all.size() - 1)[0] - all.get(0)[0]) / 1000.0 / iv >= need) break;
+            }
+            rows = aggregate(all, iv);
+        }
+        return rsi(rows, len);
+    }
+
+    static List<double[]> aggregate(List<double[]> rows, int iv) {
+        long ms = iv * 1000L;
+        List<double[]> out = new ArrayList<double[]>();
+        for (double[] b : rows) {
+            double t = Math.floor(b[0] / ms) * ms;
+            if (!out.isEmpty() && out.get(out.size() - 1)[0] == t) out.get(out.size() - 1)[1] = b[1];
+            else out.add(new double[]{t, b[1]});
+        }
+        return out;
+    }
+
+    static Double rsi(List<double[]> src, int n) {
+        if (src.size() < n + 1) return null;
+        double ag = 0, al = 0, out = 50;
+        for (int i = 1; i < src.size(); i++) {
+            double ch = src.get(i)[1] - src.get(i - 1)[1], g = Math.max(ch, 0), l = Math.max(-ch, 0);
+            if (i <= n) { ag += g / n; al += l / n; if (i < n) continue; }
+            else { ag = (ag * (n - 1) + g) / n; al = (al * (n - 1) + l) / n; }
+            out = al == 0 ? (ag == 0 ? 50 : 100) : 100 - 100 / (1 + ag / al);
+        }
+        return out;
+    }
+
+    /** [openTime, close] per candle, oldest first. */
+    static List<double[]> klines(String sym, String interval, int limit, long end) {
+        String body = get("/api/v3/klines?symbol=" + sym + "&interval=" + interval + "&limit=" + limit + (end > 0 ? "&endTime=" + end : ""));
+        if (body == null) return null;
+        try {
+            JSONArray arr = new JSONArray(body);
+            List<double[]> out = new ArrayList<double[]>();
+            for (int i = 0; i < arr.length(); i++) {
+                JSONArray k = arr.getJSONArray(i);
+                out.add(new double[]{k.getLong(0), Double.parseDouble(k.getString(4))});
+            }
+            return out;
+        } catch (Exception e) { return null; }
+    }
+
+    static String get(String path) {
+        for (String host : HOSTS) {
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL(host + path).openConnection();
+                c.setConnectTimeout(4000);
+                c.setReadTimeout(6000);
+                if (c.getResponseCode() != 200) { c.disconnect(); continue; }
+                InputStream in = c.getInputStream();
+                ByteArrayOutputStream buf = new ByteArrayOutputStream();
+                byte[] b = new byte[8192];
+                int n;
+                while ((n = in.read(b)) > 0) buf.write(b, 0, n);
+                in.close();
+                c.disconnect();
+                return buf.toString("UTF-8");
+            } catch (Exception e) { }
+        }
+        return null;
+    }
+
+    private static String num(double v, int d) {
+        return String.format(new Locale("nl", "NL"), "%,." + d + "f", v);
+    }
+
+    private static Map<String, Double> fetch(Set<String> syms) {
+        Map<String, Double> out = new HashMap<String, Double>();
+        StringBuilder q = new StringBuilder("[");
+        for (String s : syms) { if (q.length() > 1) q.append(','); q.append('"').append(s).append('"'); }
+        q.append(']');
+        for (String host : HOSTS) {
+            try {
+                URL url = new URL(host + "/api/v3/ticker/price?symbols=" + URLEncoder.encode(q.toString(), "UTF-8"));
+                HttpURLConnection c = (HttpURLConnection) url.openConnection();
+                c.setConnectTimeout(4000);
+                c.setReadTimeout(4000);
+                if (c.getResponseCode() != 200) { c.disconnect(); continue; }
+                InputStream in = c.getInputStream();
+                ByteArrayOutputStream buf = new ByteArrayOutputStream();
+                byte[] b = new byte[4096];
+                int n;
+                while ((n = in.read(b)) > 0) buf.write(b, 0, n);
+                in.close();
+                c.disconnect();
+                JSONArray arr = new JSONArray(buf.toString("UTF-8"));
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject o = arr.getJSONObject(i);
+                    out.put(o.getString("symbol"), Double.parseDouble(o.getString("price")));
+                }
+                return out;
+            } catch (Exception e) { }
+        }
+        return out;
+    }
+
+    @Override
+    public void onDestroy() {
+        running = false;
+        if (worker != null) worker.interrupt();
+        worker = null;
+        if (lock != null && lock.isHeld()) lock.release();
+        super.onDestroy();
+    }
+}

@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Koers per seconde</title>
+<style>
+:root{color-scheme:dark;--bg:#131722;--pane:#1e222d;--line:#2a2e39;--ink:#d1d4dc;--mute:#787b86;--up:#089981;--down:#f23645;--blue:#2962ff}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Ubuntu,sans-serif;display:flex;flex-direction:column;overflow:hidden;user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+svg{display:block}
+.up{color:var(--up)}.down{color:var(--down)}
+#top{display:flex;align-items:center;gap:2px;height:48px;padding:0 6px;border-bottom:1px solid var(--line);flex:none}
+#sym{display:flex;align-items:center;gap:6px;height:40px;padding:0 10px;border-radius:6px;font-weight:700;font-size:15px}
+#sym:hover,.tb:hover{background:var(--pane)}
+#sym small{font-weight:500;font-size:13px}
+.sep{width:1px;height:22px;background:var(--line);margin:0 4px;flex:none}
+#ivs{display:flex;overflow-x:auto;scrollbar-width:none;flex:1}
+#ivs::-webkit-scrollbar{display:none}
+.tb{height:40px;min-width:40px;padding:0 9px;border-radius:6px;color:var(--ink);font-size:14px;flex:none;display:grid;place-items:center}
+.tb.on{color:var(--blue);font-weight:600}
+main{flex:1;position:relative;display:flex;flex-direction:column}
+section{flex:1;display:flex;flex-direction:column;min-height:0}
+section[hidden]{display:none}
+#wrap{position:relative;flex:1}
+#chart{position:absolute;inset:0}
+#legend{position:absolute;z-index:3;left:10px;top:8px;right:84px;overflow:hidden;pointer-events:none;font-size:13px;font-variant-numeric:tabular-nums;line-height:1.6;text-shadow:0 0 4px var(--bg)}
+#legend .t{font-size:14px;color:var(--ink)}
+#legend .t b{font-weight:600}
+#legend span{margin-right:8px;white-space:nowrap}
+#legend i{font-style:normal;color:var(--mute)}
+#legend span.g{white-space:normal}
+#legend .ind{pointer-events:auto;cursor:pointer}
+#legend .t{pointer-events:auto;cursor:pointer}
+#wrap.drawing #legend .t,#wrap.drawing #legend .ind{pointer-events:none}
+#legend .cd{color:var(--mute);font-size:12px;margin-left:6px}
+#legend .chev{display:inline-block;color:var(--mute);margin-left:6px;transition:transform .15s}
+#legend.min .chev{transform:rotate(-90deg)}
+#find{display:flex;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line)}
+#find input{flex:1;min-width:0;height:42px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;font:inherit;font-size:16px;padding:0 10px;text-transform:uppercase;user-select:text}
+#find input::placeholder{text-transform:none;color:var(--mute)}
+#find button{height:42px;padding:0 14px;border-radius:6px;background:var(--blue);color:#fff;font-weight:600}
+#findMsg{padding:6px 16px;font-size:13px;color:var(--mute)}
+.row .del{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:4px;color:var(--mute);border:1px solid var(--line);font-size:12px}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mute);margin-left:6px;vertical-align:1px}
+.dot.ok{background:var(--up)}.dot.bad{background:var(--down)}
+#msg{color:var(--mute);font-size:12px}
+#live{position:absolute;z-index:3;right:82px;bottom:38px;width:36px;height:36px;border-radius:6px;background:var(--pane);border:1px solid var(--line);display:none;place-items:center;color:var(--ink)}
+.lh,.row{display:grid;grid-template-columns:minmax(0,1fr) auto 84px;gap:10px;align-items:center;padding:0 16px}
+.lh{height:34px;color:var(--mute);font-size:12px;border-bottom:1px solid var(--line)}
+.lh>:nth-child(n+2),.row>:nth-child(n+2){text-align:right}
+.row>:first-child{text-align:left}
+#list{overflow-y:auto;flex:1}
+.row{height:56px;width:100%;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.row:hover{background:var(--pane)}
+.row.cur{background:rgba(41,98,255,.12)}
+.row b{font-size:15px;font-weight:600;display:block;text-align:left}
+.row small{color:var(--mute);font-size:12px;display:block;text-align:left}
+.row .p{font-size:15px;transition:color .4s}
+.row .p.fu{color:var(--up);transition:none}.row .p.fd{color:var(--down);transition:none}
+.chip{display:inline-block;min-width:76px;padding:5px 8px;border-radius:4px;color:#fff;font-weight:600;text-align:center}
+.chip.up{background:var(--up)}.chip.down{background:var(--down)}.chip.nil{background:var(--line);color:var(--mute)}
+#menuView{overflow-y:auto;padding:8px 16px 24px}
+h2{font-size:12px;color:var(--mute);font-weight:500;margin:18px 0 8px}
+.seg{display:flex;background:var(--pane);border-radius:8px;padding:3px;gap:3px}
+.seg button{flex:1;height:40px;border-radius:6px;color:var(--mute)}
+.seg button.on{background:var(--line);color:var(--ink);font-weight:600}
+#menuView p{color:var(--mute);margin:6px 0;max-width:60ch}
+#tabs{display:flex;border-top:1px solid var(--line);flex:none;padding-bottom:env(safe-area-inset-bottom)}
+#tabs button{flex:1;height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--mute);font-size:11px}
+#tabs button.on{color:var(--ink)}
+#tabs button.on svg{color:var(--blue)}
+#dcv{position:absolute;left:0;top:0;z-index:2;pointer-events:none;touch-action:none}
+#dcv.on{pointer-events:auto;cursor:crosshair}
+#dtools{position:absolute;z-index:4;left:8px;top:200px;display:flex;gap:2px;background:var(--pane);border:1px solid var(--line);border-radius:8px;padding:3px;box-shadow:0 4px 16px rgba(0,0,0,.35)}
+#dtools[hidden],#dhint[hidden]{display:none}
+#dtools button{width:42px;height:42px;border-radius:6px;display:grid;place-items:center;color:var(--ink)}
+#dtools button.on{background:rgba(41,98,255,.22);color:var(--blue)}
+#dtools button.warn{background:var(--down);color:#fff}
+#dtools .sw{width:18px;height:18px;border-radius:50%;border:2px solid var(--ink)}
+#dhint{position:absolute;z-index:4;left:8px;top:150px;max-width:calc(100% - 100px);background:var(--pane);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:13px;color:var(--ink)}
+#pen.on{color:var(--blue)}
+#fx i{font-family:Georgia,serif;font-size:18px;font-style:italic}
+.ir{display:flex;align-items:center;gap:10px;min-height:58px;border-bottom:1px solid var(--line)}
+.ir b{flex:1;font-weight:600}.ir small{color:var(--mute);font-size:12px;text-align:right;max-width:45%}
+.ir select,.ir input[type=number]{height:42px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;font:inherit;font-size:16px;padding:0 8px;user-select:text}
+.ir input[type=number]{width:78px}.ir input.sm{width:58px;padding:0 4px}
+.ir input[type=checkbox]{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:14px;background:var(--line);position:relative;cursor:pointer;flex:none;margin:0}
+.ir input[type=checkbox]::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
+.ir input[type=checkbox]:checked{background:var(--blue)}.ir input[type=checkbox]:checked::after{left:21px}
+.ir input:focus-visible,.ir select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+#bell{position:relative}
+#bell b{position:absolute;top:5px;right:3px;min-width:15px;height:15px;padding:0 3px;border-radius:8px;background:#f7a600;color:#131722;font-size:10px;line-height:15px;text-align:center}
+#bell b[hidden]{display:none}
+#rng{display:flex;gap:2px;padding:2px 6px;border-top:1px solid var(--line);flex:none;overflow-x:auto;scrollbar-width:none}
+#rng .tb{height:38px;font-size:13px;color:var(--mute)}#rng .tb.on{color:var(--blue);font-weight:600}
+#sheet,.sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
+#sheet[hidden],.sheet[hidden]{display:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
+.grid button{height:44px;border-radius:6px;background:var(--line)}
+.grid button.on{background:var(--blue);color:#fff;font-weight:600}
+.row2{display:flex;gap:8px}.row2 input{flex:1}.row2 .primary{width:auto;padding:0 18px;height:50px}
+#ivErr{color:var(--down);min-height:1.5em;font-size:13px;margin-top:6px}
+#ivBtn{font-weight:600;display:flex;align-items:center}
+.panel{background:var(--pane);width:100%;max-width:520px;max-height:92%;overflow-y:auto;border-radius:14px 14px 0 0;padding:16px 16px 20px}
+.panel h3{margin:0 0 2px;font-size:18px}
+.now{color:var(--mute);margin-bottom:12px;font-variant-numeric:tabular-nums}
+.panel input{width:100%;height:50px;font:inherit;font-size:20px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:0 12px;font-variant-numeric:tabular-nums;user-select:text}
+.panel input:focus{outline:2px solid var(--blue);border-color:transparent}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0 4px}
+.steps button{height:42px;border-radius:6px;background:var(--line)}
+#aErr{color:var(--down);min-height:1.5em;font-size:13px;margin-bottom:6px}
+.primary:disabled{background:var(--line);color:var(--mute)}
+.primary{width:100%;height:48px;border-radius:8px;background:var(--blue);color:#fff;font-weight:600;font-size:16px}
+.ghost{width:100%;height:44px;border-radius:8px;margin-top:10px;color:var(--mute)}
+.al{display:flex;align-items:center;gap:10px;min-height:48px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.al span{flex:1}.al.done span{color:var(--mute)}
+.al button{width:44px;height:44px;color:var(--mute);border-radius:6px;font-size:16px}
+#toast{position:fixed;left:8px;right:8px;top:8px;z-index:30;background:#f7a600;color:#131722;border-radius:10px;padding:12px 14px;font-weight:600;display:flex;gap:10px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.45);cursor:pointer}
+#toast[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){.row .p{transition:none}}
+#rngbar{display:flex;border-top:1px solid var(--line);flex:none}
+#rngbar #rng{flex:1;border-top:0;min-width:0}
+#fsBtn{flex:none;width:44px;height:42px;display:grid;place-items:center;color:var(--mute)}
+#fsX{position:absolute;z-index:5;right:8px;top:8px;width:40px;height:40px;border-radius:8px;background:var(--pane);border:1px solid var(--line);color:var(--ink);display:none;place-items:center;opacity:.9}
+body.fs #fsX{display:grid}
+body.fs #top,body.fs #tabs,body.fs #rngbar{display:none}
+@media (orientation:landscape) and (max-height:540px){
+  body{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:44px minmax(0,1fr)}
+  #top{grid-column:2;grid-row:1;height:44px}
+  main{grid-column:2;grid-row:2;min-height:0}
+  #tabs{grid-column:1;grid-row:1/3;flex-direction:column;width:64px;border-top:0;border-right:1px solid var(--line);padding:0 0 0 env(safe-area-inset-left)}
+  #tabs button{height:auto}
+  body.fs main{grid-column:1/3;grid-row:1/3}
+  #rng .tb{height:32px}#fsBtn{height:32px}
+  #legend{font-size:12px;line-height:1.45}
+  #legend>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #legend>div span.g{white-space:nowrap}
+  .panel{max-height:96%;border-radius:14px}
+  .sheet,#sheet{align-items:center}
+}
+</style>
+</head>
+<body>
+<header id="top">
+  <button id="sym" aria-label="Kies munt"><span id="symName">BTCUSDT</span><small id="symChg"></small></button>
+  <span class="sep"></span>
+  <div id="ivs"></div>
+  <span class="sep"></span>
+  <button class="tb" id="fx" aria-label="Indicatoren"><i>fx</i></button>
+  <button class="tb" id="pen" aria-label="Tekenen"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 3.5l3 3L7 16H4v-3z"/><path d="M11.5 5.5l3 3"/></svg></button>
+  <button class="tb" id="bell" aria-label="Alarm"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M10 2.5a5 5 0 0 0-5 5v3.2L3.5 14h13L15 10.7V7.5a5 5 0 0 0-5-5zM8 16.5a2 2 0 0 0 4 0"/></svg><b id="bellN" hidden></b></button>
+  <button class="tb" id="mode" aria-label="Grafiektype wisselen"></button>
+</header>
+<main>
+  <section id="chartView">
+    <div id="wrap">
+      <div id="chart"></div>
+      <canvas id="dcv"></canvas>
+      <div id="dhint" hidden></div>
+      <div id="dtools" hidden>
+        <button data-tool="trend" aria-label="Trendlijn"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16L16 4"/><circle cx="4" cy="16" r="1.6" fill="currentColor"/><circle cx="16" cy="4" r="1.6" fill="currentColor"/></svg></button>
+        <button data-tool="h" aria-label="Horizontale lijn"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10h16"/><circle cx="10" cy="10" r="1.6" fill="currentColor"/></svg></button>
+        <button data-tool="v" aria-label="Verticale lijn"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v16"/><circle cx="10" cy="10" r="1.6" fill="currentColor"/></svg></button>
+        <button data-tool="fib" aria-label="Fibonacci retracement"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 4h14M3 8h14M3 11h14M3 16h14"/><path d="M4 16L16 4" stroke-dasharray="2 2"/></svg></button>
+        <button data-tool="erase" aria-label="Lijn wissen"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 16h9M3.5 12.5l7-7 5 5-5.5 5.5H7z"/><path d="M7 9l4.5 4.5"/></svg></button>
+        <button id="dcol" aria-label="Kleur"><span class="sw"></span></button>
+        <button id="dclr" aria-label="Alle lijnen wissen"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h12M8 6V4h4v2M6 6l1 11h6l1-11"/></svg></button>
+      </div>
+      <div id="legend"></div>
+      <button id="fsX" aria-label="Volledig scherm sluiten"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6 2v4H2M16 6h-4V2M12 16v-4h4M2 12h4v4"/></svg></button>
+      <button id="live" aria-label="Terug naar live"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9h10M9 5l4 4-4 4M15 3v12"/></svg></button>
+    </div>
+    <div id="rngbar"><div id="rng" aria-label="Tijdlijn"></div><button id="fsBtn" aria-label="Volledig scherm"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 6V2h4M12 2h4v4M16 12v4h-4M6 16H2v-4"/></svg></button></div>
+  </section>
+  <section id="listView" hidden>
+    <form id="find" autocomplete="off"><input id="findIn" placeholder="Munt toevoegen, bijv. SUI of WIF" aria-label="Munt zoeken" maxlength="12" enterkeyhint="go"><button type="submit">Toevoegen</button></form>
+    <div id="findMsg" hidden></div>
+    <div class="lh"><span>Symbool</span><span>Laatste</span><span>Wijz% 24u</span></div>
+    <div id="list"></div>
+  </section>
+  <section id="menuView" hidden>
+    <h2>Valuta</h2>
+    <div class="seg" id="quoteSeg"><button data-q="USDT">USDT</button><button data-q="EUR">EUR</button></div>
+    <h2>Grafiektype</h2>
+    <div class="seg" id="typeSeg"><button data-l="0">Kaarsen</button><button data-l="1">Lijn</button></div>
+    <h2>Indicatoren</h2>
+    <p>MA, VWAP, Bollinger, RSI en MACD aan- of uitzetten. Kan ook via de <b>fx</b>-knop bovenin, of door op de indicatorregels in de grafiek te tikken.</p>
+    <div class="seg"><button id="mInd">Instellen</button><button id="mIndOff">Alles uit</button></div>
+    <h2>Volume tonen</h2>
+    <div class="seg" id="volSeg"><button data-v="1">Aan</button><button data-v="0">Uit</button></div>
+    <div id="bgBox" hidden>
+      <h2>Alarm als de app dicht is</h2>
+      <p>Alarmen worden ook bewaakt als de app dicht is. Zet batterijbesparing uit voor deze app, anders kan Android de bewaking stilleggen.</p>
+      <button class="primary" id="batBtn">Batterijbesparing uitzetten</button>
+      <p id="batState"></p>
+    </div>
+    <h2>Over</h2>
+    <p>Live crypto-koersen per seconde, gratis. Bron: openbare marktdata van Binance. Geen account nodig.</p>
+    <p>Grafiek: slepen om terug te kijken, knijpen of scrollen om te zoomen, lang drukken voor het dradenkruis.</p>
+    <p>Grafieken gemaakt met <a href="https://www.tradingview.com/" style="color:var(--blue)">TradingView</a> Lightweight Charts™ (Apache 2.0).</p>
+    <p id="conn"></p>
+  </section>
+</main>
+<nav id="tabs">
+  <button data-tab="listView"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h14M4 11h14M4 16h14"/></svg>Volglijst</button>
+  <button data-tab="chartView"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 3v16M15 5v12"/><rect x="4" y="7" width="4" height="7" fill="currentColor"/><rect x="13" y="8" width="4" height="5"/></svg>Grafiek</button>
+  <button data-tab="menuView"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="3"/><path d="M11 2v3M11 17v3M2 11h3M17 11h3M4.6 4.6l2.1 2.1M15.3 15.3l2.1 2.1M4.6 17.4l2.1-2.1M15.3 6.7l2.1-2.1"/></svg>Menu</button>
+</nav>
+<div id="sheet" hidden><div class="panel" role="dialog" aria-label="Alarm">
+  <h3>Alarm · <span id="aSym"></span></h3>
+  <div class="seg" id="aMode" style="margin:10px 0 12px"><button data-m="p">Prijs</button><button data-m="r">RSI</button></div>
+  <div id="aPriceBox">
+  <div class="now">Nu: <span id="aNow">–</span></div>
+  <input id="aPrice" inputmode="decimal" autocomplete="off" aria-label="Alarmprijs">
+  <div class="steps"><button data-p="-1">−1%</button><button data-p="-0.1">−0,1%</button><button data-p="0.1">+0,1%</button><button data-p="1">+1%</button></div>
+  </div>
+  <div id="aRsiBox" hidden>
+  <div class="now">RSI <span id="rLen"></span> op <span id="rIv"></span>-kaarsen · Nu: <span id="rNow">–</span></div>
+  <input id="aRsi" inputmode="decimal" autocomplete="off" aria-label="RSI-niveau">
+  <div class="steps" id="rSteps"><button data-r="20">20</button><button data-r="30">30</button><button data-r="70">70</button><button data-r="80">80</button></div>
+  <p style="color:var(--mute);font-size:13px;margin:4px 0 0">Boven 70 = overbought (mogelijk te duur), onder 30 = oversold (mogelijk te goedkoop). Lengte en kaarsen stel je in via <b>fx</b> en het interval.</p>
+  </div>
+  <div id="aErr"></div>
+  <button class="primary" id="aAdd">Alarm instellen</button>
+  <p id="aBg" style="color:var(--mute);font-size:13px;margin:8px 0 0" hidden>Werkt ook als de app dicht is. Je ziet dan een vaste melding "Alarm actief".</p>
+  <h2>Alarmen</h2>
+  <div id="aList"></div>
+  <button class="ghost" id="aClose">Sluiten</button>
+</div></div>
+<div id="indSheet" class="sheet" hidden><div class="panel" role="dialog" aria-label="Indicatoren">
+  <h3>Indicatoren</h3>
+  <div class="now">Worden live per seconde berekend</div>
+  <div class="ir"><input type="checkbox" id="i_ma1" aria-label="MA 1 aan of uit"><b style="color:#f7a600">MA 1</b><select id="i_ma1t" aria-label="Soort MA 1"><option>EMA</option><option>SMA</option></select><input type="number" id="i_ma1l" min="1" max="500" inputmode="numeric" aria-label="Lengte MA 1"></div>
+  <div class="ir"><input type="checkbox" id="i_ma2" aria-label="MA 2 aan of uit"><b style="color:#e040fb">MA 2</b><select id="i_ma2t" aria-label="Soort MA 2"><option>EMA</option><option>SMA</option></select><input type="number" id="i_ma2l" min="1" max="500" inputmode="numeric" aria-label="Lengte MA 2"></div>
+  <div class="ir"><input type="checkbox" id="i_vwap" aria-label="VWAP aan of uit"><b style="color:#00bcd4">VWAP</b><small>begint elke dag opnieuw (bij 4u-kaarsen elke week, vanaf 1D elke maand)</small></div>
+  <div class="ir"><input type="checkbox" id="i_rsi" aria-label="RSI aan of uit"><b style="color:#b39ddb">RSI</b><input type="number" id="i_rsil" min="2" max="200" inputmode="numeric" aria-label="Lengte RSI"></div>
+  <div class="ir"><input type="checkbox" id="i_bb" aria-label="Bollinger Bands aan of uit"><b style="color:#64b5f6">Bollinger</b><input type="number" class="sm" id="i_bbl" min="2" max="500" inputmode="numeric" aria-label="Lengte Bollinger Bands"><input type="number" class="sm" id="i_bbm" min="0.5" max="5" step="0.5" inputmode="decimal" aria-label="Breedte in standaardafwijkingen"></div>
+  <div class="ir"><input type="checkbox" id="i_macd" aria-label="MACD aan of uit"><b style="color:#2962ff">MACD</b><input type="number" class="sm" id="i_mf" min="1" max="200" inputmode="numeric" aria-label="MACD snelle lengte"><input type="number" class="sm" id="i_ms" min="2" max="400" inputmode="numeric" aria-label="MACD trage lengte"><input type="number" class="sm" id="i_mg" min="1" max="200" inputmode="numeric" aria-label="MACD signaal lengte"></div>
+  <p style="color:var(--mute);font-size:13px;margin:10px 0 0">De lengte is het aantal kaarsen. EMA 9 op 15s-kaarsen kijkt dus naar de laatste ruim 2 minuten. Bollinger: lengte en breedte (standaardafwijkingen). MACD: snel, traag, signaal.</p>
+  <div class="seg" style="margin-top:12px"><button id="indAllOn">Alles aan</button><button id="indAllOff">Alles uit</button></div>
+  <button class="ghost" id="indClose">Sluiten</button>
+</div></div>
+<div id="ivSheet" class="sheet" hidden><div class="panel" role="dialog" aria-label="Interval">
+  <h3>Interval</h3>
+  <div class="now">Hoe lang één kaars duurt</div>
+  <div id="ivGrid"></div>
+  <h2>Eigen interval (seconden)</h2>
+  <div class="row2"><input id="ivCustom" inputmode="numeric" placeholder="1 – 299" aria-label="Eigen interval in seconden"><button class="primary" id="ivOk">Toepassen</button></div>
+  <div id="ivErr"></div>
+  <button class="ghost" id="ivClose">Sluiten</button>
+</div></div>
+<div id="toast" hidden role="alert"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M10 2.5a5 5 0 0 0-5 5v3.2L3.5 14h13L15 10.7V7.5a5 5 0 0 0-5-5zM8 16.5a2 2 0 0 0 4 0"/></svg><span id="toastT"></span></div>
+<script>/*LWC*/</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+let COINS = [['BTC','Bitcoin'],['ETH','Ethereum'],['SOL','Solana'],['XRP','XRP'],['BNB','BNB'],['DOGE','Dogecoin'],['ADA','Cardano'],['LINK','Chainlink'],['AVAX','Avalanche'],['LTC','Litecoin'],['TRX','TRON'],['SHIB','Shiba Inu'],['PEPE','Pepe'],['DOT','Polkadot']];
+// candle intervals in seconds; minute+ intervals come straight from Binance, seconds are built from 1s data
+const NATIVE = {60:'1m',180:'3m',300:'5m',900:'15m',1800:'30m',3600:'1h',7200:'2h',14400:'4h',43200:'12h',86400:'1d',604800:'1w'};
+const IV_GROUPS = [['Seconden',[1,5,10,15,30,45]],['Minuten',[60,180,300,900,1800]],['Uren',[3600,7200,14400,43200]],['Dagen',[86400,604800]]];
+const FAV = [1,5,15,30,60,300];
+const RANGES = [[300,'5m'],[900,'15m'],[1800,'30m'],[3600,'1u'],[7200,'2u'],[14400,'4u'],[43200,'12u'],[86400,'1D'],[259200,'3D'],[604800,'1W'],[2592000,'1M'],[7776000,'3M'],[31536000,'1J']];
+const native = iv => iv >= 60 && !!NATIVE[iv];
+const baseSec = iv => native(iv) ? iv : 1;
+const ivOk = iv => Number.isInteger(iv) && ((iv >= 1 && iv <= 299) || native(iv));
+const ivLabel = iv => iv < 60 || (iv < 3600 && iv % 60) ? iv + 's' : iv < 3600 ? iv / 60 + 'm' : iv < 86400 ? iv / 3600 + 'u' : iv < 604800 ? iv / 86400 + 'D' : '1W';
+const rangesFor = iv => RANGES.filter(([r]) => r / iv >= 10 && r / iv <= 5000 && r / baseSec(iv) <= MAXB);
+function fixRange() {
+  const ok = rangesFor(S.iv);
+  if (!ok.length) return;
+  if (!ok.some(r => r[0] === S.range)) S.range = ok.reduce((a, b) => Math.abs(Math.log(b[0] / (S.iv * 150))) < Math.abs(Math.log(a[0] / (S.iv * 150))) ? b : a)[0];
+}
+const REST = ['https://api.binance.com','https://data-api.binance.vision'];
+const WSS = ['wss://stream.binance.com:9443','wss://data-stream.binance.vision'];
+const C = {up:'#089981',down:'#f23645',mute:'#787b86',grid:'rgba(42,46,57,.55)',line:'#2a2e39',ink:'#d1d4dc',blue:'#2962ff',bg:'#131722',cross:'#9598a1',lab:'#363a45'};
+const MAXB = 14400;
+
+let S = {coin:'BTC',quote:'USDT',iv:1,range:900,line:false,vol:true,tab:'chartView'};
+const IND_DEF = {ma1: {on: true, type: 'EMA', len: 9}, ma2: {on: true, type: 'SMA', len: 21}, vwap: {on: true}, rsi: {on: true, len: 14}, bb: {on: true, len: 20, mult: 2}, macd: {on: true, fast: 12, slow: 26, signal: 9}};
+try { Object.assign(S, JSON.parse(localStorage.getItem('kps') || '{}')); } catch (e) {}
+let MYCOINS = [];
+try { MYCOINS = JSON.parse(localStorage.getItem('kps-coins') || '[]'); } catch (e) {}
+if (!Array.isArray(MYCOINS)) MYCOINS = [];
+const BASECOINS = COINS.slice();
+const rebuildCoins = () => { COINS = BASECOINS.concat(MYCOINS.filter(c => !BASECOINS.some(b => b[0] === c[0]))); };
+rebuildCoins();
+if (!COINS.some(c => c[0] === S.coin)) S.coin = 'BTC';
+if (S.quote !== 'USDT' && S.quote !== 'EUR') S.quote = 'USDT';
+if (!ivOk(S.iv)) S.iv = 1;
+S.ind = Object.assign({}, IND_DEF, S.ind || {});
+for (const k in IND_DEF) S.ind[k] = Object.assign({}, IND_DEF[k], S.ind[k] || {});
+fixRange();
+delete S.span;
+const save = () => { try { localStorage.setItem('kps', JSON.stringify(S)); } catch (e) {} };
+
+let bars = [], ws = null, gen = 0, wsIdx = 0, retry = 0, raf = 0;
+const tick = {}; // symbol -> {c,o,prev}
+
+const dec = p => p >= 1000 ? 2 : p >= 10 ? 3 : p >= 1 ? 4 : p >= 0.01 ? 6 : 8;
+const fmt = (p, d) => p.toLocaleString('nl-NL', {minimumFractionDigits:d ?? dec(p), maximumFractionDigits:d ?? dec(p)});
+const SUBD = '₀₁₂₃₄₅₆₇₈₉';
+// compact format for very small indicator values: 0,0₉412 = 0,000000000412
+const fmtI = (v, d) => {
+  const a = Math.abs(v);
+  if (a === 0) return '0';
+  if (a >= 10 ** -Math.min(d, 5)) return fmt(v, d);
+  let z = Math.floor(-Math.log10(a)), dig = Math.round(a * 10 ** (z + 3));
+  if (dig >= 1000) { z--; dig = 100; }
+  return (v < 0 ? '-' : '') + '0,0' + String(z).split('').map(c => SUBD[c]).join('') + String(dig).replace(/0+$/, '');
+};
+const pctS = p => (p >= 0 ? '+' : '') + p.toFixed(2).replace('.', ',') + '%';
+const hms = t => new Date(t).toLocaleTimeString('nl-NL', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const sym = () => S.coin + S.quote;
+const tLabel = t => {
+  const d = new Date(t);
+  if (S.iv >= 86400) return d.toLocaleDateString('nl-NL', {day: 'numeric', month: 'short', year: 'numeric'});
+  const time = S.iv < 60 ? hms(t) : d.toLocaleTimeString('nl-NL', {hour: '2-digit', minute: '2-digit'});
+  return S.range > 86400 || S.iv >= 3600 ? d.toLocaleDateString('nl-NL', {day: 'numeric', month: 'short'}) + ' ' + time : time;
+};
+
+// ---------- UI shell ----------
+const CARET = '<svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" style="margin-left:4px;display:inline-block"><path d="M1 3h8L5 8z"/></svg>';
+function renderIvBar() {
+  $('ivs').innerHTML = `<button class="tb on" id="ivBtn" aria-label="Interval kiezen">${ivLabel(S.iv)}${CARET}</button><span class="sep"></span>` +
+    FAV.map(v => `<button class="tb${v === S.iv ? ' on' : ''}" data-s="${v}" aria-label="Kaarsen van ${ivLabel(v)}">${ivLabel(v)}</button>`).join('');
+  $('rng').innerHTML = rangesFor(S.iv).map(([r, l]) => `<button class="tb${r === S.range ? ' on' : ''}" data-r="${r}" aria-label="Laatste ${l}">${l}</button>`).join('');
+  $('ivGrid').innerHTML = IV_GROUPS.map(([h, list]) => `<h2>${h}</h2><div class="grid">${list.map(v => `<button class="${v === S.iv ? 'on' : ''}" data-s="${v}">${ivLabel(v)}</button>`).join('')}</div>`).join('');
+}
+const ICON_C = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 2v16M14 4v12"/><rect x="4" y="6" width="4" height="7" fill="currentColor"/><rect x="12" y="7" width="4" height="5"/></svg>';
+const ICON_L = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2 15l5-6 4 3 7-8"/></svg>';
+
+function syncUi() {
+  renderIvBar();
+  $('mode').innerHTML = S.line ? ICON_L : ICON_C;
+  $('symName').textContent = sym();
+  for (const b of $('quoteSeg').children) b.classList.toggle('on', b.dataset.q === S.quote);
+  for (const b of $('typeSeg').children) b.classList.toggle('on', +b.dataset.l === +S.line);
+  for (const b of $('volSeg').children) b.classList.toggle('on', +b.dataset.v === +S.vol);
+  for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.tab === S.tab);
+  for (const id of ['chartView','listView','menuView']) $(id).hidden = id !== S.tab;
+  renderList();
+}
+
+function setTab(t) { S.tab = t; save(); syncUi(); }
+
+// ---------- chart data ----------
+async function getK(end, lim = 1000) {
+  const q = `/api/v3/klines?symbol=${sym()}&interval=${NATIVE[baseSec(S.iv)] || '1s'}&limit=${lim}` + (end ? `&endTime=${end}` : '');
+  let err = null;
+  for (const base of REST) {
+    try {
+      const j = await (await fetch(base + q)).json();
+      if (Array.isArray(j)) return j.map(k => ({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],n:k[8]}));
+      if (j && j.msg) err = j.msg;
+    } catch (e) {}
+  }
+  if (err && /symbol/i.test(err)) throw new Error('symbol');
+  return null;
+}
+
+let status = {cls:'', text:'Verbinden…'};
+function setStatus(cls, text) { status = {cls, text}; $('conn').textContent = 'Verbinding: ' + text; schedule(); }
+
+async function load() {
+  const g = ++gen;
+  if (ws) { ws.onclose = null; ws.close(); ws = null; }
+  bars = []; retry = 0; hoverT = null; tickKnown = false; wsLive = false;
+  loadTick(g);
+  setAll(false);
+  syncUi(); renderAlarms(); schedule();
+  setStatus('', 'Geschiedenis laden…');
+  for (let i = 0; ; i++) {
+    let first = null;
+    try { first = await getK(); } catch (e) {
+      if (g === gen) setStatus('bad', `${sym()} bestaat niet op Binance` + (S.quote === 'EUR' ? ' (probeer USDT in het menu)' : ''));
+      return;
+    }
+    if (g !== gen) return;
+    if (first) { bars = first; setPrecision(); setAll(false); showSpan(); break; }
+    const wait = Math.min(2000 * 2 ** i, 20000);
+    setStatus('bad', `Geen verbinding – opnieuw over ${Math.round(wait / 1000)} s`);
+    await waitOnline(wait);
+    if (g !== gen) return;
+    setStatus('', 'Geschiedenis laden…');
+  }
+  schedule();
+  connect(g);
+  await backfill(g);
+  if (g === gen) showSpan();
+}
+
+// fetch older seconds until the chosen time range is covered
+let fillGen = 0;
+async function backfill(g) {
+  if (fillGen === g) return;
+  fillGen = g;
+  try {
+    while (g === gen && bars.length && bars.length < MAXB && (bars[bars.length - 1].t - bars[0].t) / 1000 < S.range) {
+      let older = null;
+      try { older = await getK(bars[0].t - 1); } catch (e) {}
+      if (g !== gen || !older || !older.length) break;
+      bars = older.filter(b => b.t < bars[0].t).concat(bars).slice(-MAXB);
+      setAll(true);
+    }
+  } finally { if (fillGen === g) fillGen = 0; }
+}
+
+const waitOnline = ms => new Promise(r => {
+  const done = () => { clearTimeout(t); removeEventListener('online', done); r(); };
+  const t = setTimeout(done, ms); addEventListener('online', done);
+});
+// fill a gap after the stream was away (lost connection, app in background)
+let catching = false;
+async function catchUp(g) {
+  if (catching || !bars.length) return;
+  catching = true;
+  try {
+    const k = await getK().catch(() => null);
+    if (!k || !k.length || g !== gen) return;
+    const live = $('live').style.display !== 'grid';
+    bars = bars.filter(b => b.t < k[0].t).concat(k).slice(-MAXB);
+    setAll(false);
+    if (live) chart.timeScale().scrollToRealTime();
+  } finally { catching = false; }
+}
+const stale = () => bars.length && Date.now() - bars[bars.length - 1].t > Math.max(6000, baseSec(S.iv) * 3000);
+// fallback when the websocket stream is blocked: poll the REST API
+let pollG = 0, wsLive = false, lastPoll = 0;
+function startPoll(g) {
+  if (pollG === g) return;
+  pollG = g;
+  const tick = async () => {
+    if (pollG !== g || g !== gen || wsLive) { if (pollG === g) pollG = 0; return; }
+    const k = await getK(null, 3).catch(() => null);
+    if (pollG !== g || g !== gen) return;
+    if (k && k.length) { lastPoll = Date.now(); for (const b of k) upsert(b); setStatus('ok', 'live (via REST, stream geblokkeerd)'); }
+    setTimeout(tick, 2000);
+  };
+  tick();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && stale()) catchUp(gen); });
+addEventListener('online', () => { if (stale()) catchUp(gen); });
+function connect(g) {
+  const s = new WebSocket(`${WSS[wsIdx % WSS.length]}/ws/${sym().toLowerCase()}@kline_${NATIVE[baseSec(S.iv)] || '1s'}`);
+  let got = false;
+  ws = s;
+  s.onopen = () => { if (g === gen) { setStatus('ok', 'live'); if (stale()) catchUp(g); } };
+  s.onmessage = e => {
+    if (g !== gen) return;
+    got = true; retry = 0; wsLive = true;
+    const k = JSON.parse(e.data).k;
+    if (k) upsert({t:k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v,n:k.n});
+  };
+  s.onclose = () => {
+    if (g !== gen) return;
+    if (!got) wsIdx++;
+    wsLive = false;
+    if (retry >= 1) startPoll(g);
+    if (Date.now() - lastPoll > 5000) setStatus('bad', 'opnieuw verbinden…');
+    setTimeout(() => { if (g === gen) connect(g); }, Math.min(1000 * 2 ** retry++, 15000));
+  };
+}
+
+function upsert(b) {
+  const last = bars[bars.length - 1];
+  if (last && b.t < last.t) return;
+  if (last && b.t - last.t > baseSec(S.iv) * 2000 + 1000) setTimeout(() => catchUp(gen), 0);
+  if (last && last.t === b.t) bars[bars.length - 1] = b;
+  else { bars.push(b); if (bars.length > MAXB) byT.delete(tsec(bars.shift().t)); }
+  if (!last) { setPrecision(); setAll(false); showSpan(); } else pushLive(b);
+  checkAlarms(sym(), b.c);
+  schedule();
+}
+
+function schedule() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; head(); if (typeof drawAll === 'function') { drawAll(); requestAnimationFrame(drawAll); } }); }
+
+
+// ---------- header + legend ----------
+let axW = 0;
+function head() {
+  const last = agg[agg.length - 1];
+  const tk = tick[sym()];
+  if (tk) {
+    const p = (tk.c - tk.o) / tk.o * 100;
+    $('symChg').textContent = pctS(p);
+    $('symChg').className = p >= 0 ? 'up' : 'down';
+  } else $('symChg').textContent = '';
+  if (last) document.title = `${sym()} ${fmt(last.c)}`;
+
+  const b = hoverT != null ? byT.get(hoverT) || null : last;
+  const name = COINS.find(c => c[0] === S.coin)[1];
+  let cd = '';
+  if (last && S.iv >= 5) {
+    let left = Math.max(0, Math.ceil((last.t + S.iv * 1000 - Date.now()) / 1000));
+    const d = Math.floor(left / 86400), hh = Math.floor(left % 86400 / 3600), mm = Math.floor(left % 3600 / 60), ss = left % 60, z = n => String(n).padStart(2, '0');
+    cd = `<span class="cd" title="Tijd tot deze kaars sluit">⏱ ${d ? d + 'd ' : ''}${d || hh ? hh + ':' + z(mm) : mm}:${z(ss)}</span>`;
+  }
+  let h = `<div class="t"><b>${sym()}</b> · ${ivLabel(S.iv)} · Binance<span class="dot ${status.cls}"></span>${cd}<span class="chev" aria-hidden="true">▾</span> <span id="msg">${status.cls === 'ok' ? '' : status.text}</span></div>`;
+  $('legend').classList.toggle('min', !!S.legMin);
+  if (b) {
+    const d = prec, ch = b.c - b.o, cls = ch >= 0 ? 'up' : 'down';
+    h += `<div class="${cls}"><span><i>O</i> ${fmt(b.o, d)}</span> <span><i>H</i> ${fmt(b.h, d)}</span> <span><i>L</i> ${fmt(b.l, d)}</span> <span><i>C</i> ${fmt(b.c, d)}</span> <span>${ch >= 0 ? '+' : ''}${fmt(ch, d)} (${pctS(ch / b.o * 100)})</span></div>`;
+    if (S.vol && !S.legMin) h += `<div><span><i>Vol</i> <span class="${cls}">${fmt(b.v, b.v >= 100 ? 0 : 4)}</span></span> <span><i>Trades</i> ${b.n}</span> <span><i>${b === last ? name : tLabel(b.t)}</i></span></div>`;
+  }
+  if (b && !S.legMin) h += indLegend(b.t);
+  $('legend').innerHTML = h;
+  try { const w = chart.priceScale('right').width(); if (w && w !== axW) { axW = w; $('legend').style.right = (w + 8) + 'px'; $('live').style.right = (w + 6) + 'px'; } } catch (e) {}
+}
+
+// ---------- chart (TradingView Lightweight Charts) ----------
+const LC = LightweightCharts;
+let prec = 2;
+const byT = new Map();
+const tsec = t => Math.floor(t / 1000);
+const chart = LC.createChart($('chart'), {
+  autoSize: true,
+  layout: {background: {type: LC.ColorType.Solid, color: C.bg}, textColor: C.ink, fontSize: 12,
+    fontFamily: '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Ubuntu,sans-serif', attributionLogo: true},
+  grid: {vertLines: {color: C.grid}, horzLines: {color: C.grid}},
+  crosshair: {mode: LC.CrosshairMode.Normal,
+    vertLine: {color: C.cross, labelBackgroundColor: C.lab}, horzLine: {color: C.cross, labelBackgroundColor: C.lab}},
+  rightPriceScale: {borderColor: C.line, scaleMargins: {top: 0.12, bottom: 0.22}},
+  timeScale: {borderColor: C.line, timeVisible: true, secondsVisible: true, rightOffset: 4, minBarSpacing: 0.02,
+    shiftVisibleRangeOnNewBar: true,
+    tickMarkFormatter: (t, type) => {
+      const d = new Date(t * 1000);
+      if (type === LC.TickMarkType.Year) return String(d.getFullYear());
+      if (type === LC.TickMarkType.Month) return d.toLocaleDateString('nl-NL', {month: 'short'});
+      if (type === LC.TickMarkType.DayOfMonth) return d.toLocaleDateString('nl-NL', {day: 'numeric', month: 'short'});
+      return type === LC.TickMarkType.TimeWithSeconds
+        ? d.toLocaleTimeString('nl-NL', {hour: '2-digit', minute: '2-digit', second: '2-digit'})
+        : d.toLocaleTimeString('nl-NL', {hour: '2-digit', minute: '2-digit'});
+    }},
+  localization: {locale: 'nl-NL', timeFormatter: t => tLabel(t * 1000)},
+});
+const candle = chart.addSeries(LC.CandlestickSeries, {upColor: C.up, downColor: C.down, wickUpColor: C.up, wickDownColor: C.down, borderVisible: false});
+const area = chart.addSeries(LC.AreaSeries, {lineColor: C.blue, topColor: 'rgba(41,98,255,.28)', bottomColor: 'rgba(41,98,255,0)', lineWidth: 2});
+const vol = chart.addSeries(LC.HistogramSeries, {priceScaleId: 'vol', priceFormat: {type: 'volume'}, lastValueVisible: false, priceLineVisible: false});
+chart.priceScale('vol').applyOptions({scaleMargins: {top: 0.8, bottom: 0}});
+
+const cData = b => ({time: tsec(b.t), open: b.o, high: b.h, low: b.l, close: b.c});
+const aData = b => ({time: tsec(b.t), value: b.c});
+const vData = b => ({time: tsec(b.t), value: b.v, color: b.c >= b.o ? 'rgba(8,153,129,.4)' : 'rgba(242,54,69,.4)'});
+
+function applyType() {
+  candle.applyOptions({visible: !S.line});
+  area.applyOptions({visible: S.line});
+  vol.applyOptions({visible: S.vol});
+  chart.applyOptions({rightPriceScale: {scaleMargins: {top: 0.12, bottom: S.vol ? 0.22 : 0.06}}});
+}
+
+let agg = [], tickKnown = false;
+window.__agg = () => agg; // used by the automated tests
+function applyPrec() {
+  const pf = {type: 'custom', minMove: 10 ** -prec, formatter: p => fmt(p, prec)};
+  for (const x of [candle, area, maS1, maS2, vwapS, bbU, bbM, bbL]) x.applyOptions({priceFormat: pf});
+  const mf = {type: 'custom', minMove: 10 ** -(prec + 2), formatter: p => fmtI(p, Math.min(prec + 2, 8))};
+  for (const x of [macdL, macdSg, macdH]) if (x) x.applyOptions({priceFormat: mf});
+  schedule();
+}
+function setPrecision() {
+  if (!bars.length || tickKnown) return;
+  prec = dec(bars[bars.length - 1].c);
+  applyPrec();
+}
+async function loadTick(g) {
+  for (const base of REST) {
+    try {
+      const j = await (await fetch(`${base}/api/v3/exchangeInfo?symbol=${sym()}`)).json();
+      const f = j.symbols[0].filters.find(x => x.filterType === 'PRICE_FILTER');
+      const ts = parseFloat(f.tickSize);
+      if (g === gen && ts > 0) { tickKnown = true; prec = Math.max(0, Math.round(-Math.log10(ts))); applyPrec(); }
+      return;
+    } catch (e) {}
+  }
+}
+
+// group 1-second bars into candles of S.iv seconds
+function aggregate() {
+  const ms = S.iv * 1000, out = [];
+  for (const b of bars) {
+    const t = native(S.iv) ? b.t : Math.floor(b.t / ms) * ms, a = out[out.length - 1];
+    if (a && a.t === t) { a.h = Math.max(a.h, b.h); a.l = Math.min(a.l, b.l); a.c = b.c; a.v += b.v; a.n += b.n; }
+    else out.push({t, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v, n: b.n});
+  }
+  return out;
+}
+
+function setAll(keepRange) {
+  const lr = keepRange ? chart.timeScale().getVisibleLogicalRange() : null;
+  const before = agg.length;
+  agg = aggregate();
+  const added = keepRange ? agg.length - before : 0;
+  byT.clear(); for (const b of agg) byT.set(tsec(b.t), b);
+  candle.setData(agg.map(cData)); area.setData(agg.map(aData)); vol.setData(agg.map(vData));
+  indAll();
+  if (lr) chart.timeScale().setVisibleLogicalRange({from: lr.from + added, to: lr.to + added});
+  schedule();
+}
+
+function showSpan() {
+  if (!agg.length) return;
+  const n = agg.length, k = Math.max(10, Math.ceil(S.range / S.iv));
+  chart.timeScale().setVisibleLogicalRange({from: n - k, to: n - 1 + 3});
+}
+
+let hoverT = null;
+chart.subscribeCrosshairMove(p => { hoverT = p && p.time != null ? p.time : null; schedule(); });
+chart.timeScale().subscribeSizeChange(() => schedule());
+chart.timeScale().subscribeVisibleLogicalRangeChange(r => {
+  schedule();
+  const behind = r && agg.length && r.to < agg.length - 2;
+  $('live').style.display = behind ? 'grid' : 'none';
+});
+
+function setSpan(v) {
+  if (!ivOk(v)) return;
+  const reload = baseSec(v) !== baseSec(S.iv);
+  S.iv = v; fixRange(); save(); syncUi();
+  chart.applyOptions({timeScale: {secondsVisible: S.iv < 60}});
+  if (reload) { load(); return; }
+  setAll(false); showSpan();
+  const g = gen; backfill(g).then(() => { if (g === gen) showSpan(); });
+}
+function setRange(r) { S.range = r; save(); syncUi(); showSpan(); const g = gen; backfill(g).then(() => { if (g === gen) showSpan(); }); }
+let wasW = 0;
+const wro = new ResizeObserver(() => {
+  const w = $('wrap').clientWidth;
+  // first layout, or a rotation while following live: fit the chosen time range again
+  if (w && (!wasW || (Math.abs(w - wasW) > wasW * 0.15 && $('live').style.display !== 'grid'))) requestAnimationFrame(showSpan);
+  if (w) wasW = w;
+});
+wro.observe($('wrap'));
+
+function pushLive() {
+  const ms = S.iv * 1000, last = bars[bars.length - 1], t = native(S.iv) ? last.t : Math.floor(last.t / ms) * ms;
+  const a = {t, o: last.o, h: -Infinity, l: Infinity, c: last.c, v: 0, n: 0};
+  for (let i = bars.length - 1; i >= 0 && bars[i].t >= t; i--) {
+    const b = bars[i];
+    a.o = b.o; a.h = Math.max(a.h, b.h); a.l = Math.min(a.l, b.l); a.v += b.v; a.n += b.n;
+  }
+  const p = agg[agg.length - 1];
+  if (p && p.t === t) agg[agg.length - 1] = a; else { agg.push(a); if (agg.length > MAXB) agg.shift(); }
+  byT.set(tsec(t), a);
+  candle.update(cData(a)); area.update(aData(a)); vol.update(vData(a));
+  indLive();
+}
+
+// ---------- watchlist ----------
+let lws = null, lgen = 0, lretry = 0;
+function renderList() {
+  $('list').innerHTML = COINS.map(([c, n]) => {
+    const s = c + S.quote, tk = tick[s];
+    const p = tk ? (tk.c - tk.o) / tk.o * 100 : null;
+    return `<button class="row${c === S.coin ? ' cur' : ''}" data-c="${c}"><span><b>${s}</b><small>${n}${MYCOINS.some(m => m[0] === c) ? ` <span class="del" data-del="${c}" role="button" aria-label="${c} verwijderen">verwijder</span>` : ''}</small></span><span class="p" id="p-${s}">${tk ? fmt(tk.c) : '–'}</span><span><span class="chip ${p == null ? 'nil' : p >= 0 ? 'up' : 'down'}" id="c-${s}">${p == null ? '–' : pctS(p)}</span></span></button>`;
+  }).join('');
+}
+function listConnect() {
+  const g = ++lgen;
+  if (lws) { lws.onclose = null; lws.close(); }
+  const set = new Set(COINS.map(([c]) => c + S.quote));
+  for (const a of alarms) if (!a.fired) set.add(a.s);
+  const streams = [...set].map(x => x.toLowerCase() + '@miniTicker').join('/');
+  const s = new WebSocket(`${WSS[wsIdx % WSS.length]}/stream?streams=${streams}`);
+  lws = s;
+  s.onmessage = e => {
+    if (g !== lgen) return;
+    lretry = 0;
+    const m = JSON.parse(e.data).data;
+    if (!m || !m.s) return;
+    const old = tick[m.s];
+    const t = tick[m.s] = {c: +m.c, o: +m.o};
+    const pe = $('p-' + m.s), ce = $('c-' + m.s);
+    if (pe) {
+      pe.textContent = fmt(t.c);
+      if (old && old.c !== t.c) { pe.className = 'p ' + (t.c > old.c ? 'fu' : 'fd'); setTimeout(() => { pe.className = 'p'; }, 30); }
+    }
+    if (ce) { const p = (t.c - t.o) / t.o * 100; ce.textContent = pctS(p); ce.className = 'chip ' + (p >= 0 ? 'up' : 'down'); }
+    if (m.s === sym()) schedule();
+    checkAlarms(m.s, t.c);
+  };
+  s.onclose = () => { if (g === lgen) setTimeout(() => { if (g === lgen) listConnect(); }, Math.min(1000 * 2 ** lretry++, 15000)); };
+}
+
+// ---------- price alarms ----------
+let alarms = [];
+try { alarms = JSON.parse(localStorage.getItem('kps-alarms') || '[]'); } catch (e) {}
+if (!Array.isArray(alarms)) alarms = [];
+const NA = window.KoersApp || null; // Android app bridge (background alarm service)
+if (NA) { try { const j = JSON.parse(NA.getAlarms() || 'null'); if (Array.isArray(j)) alarms = j; } catch (e) {} }
+const saveA = () => {
+  const j = JSON.stringify(alarms);
+  try { localStorage.setItem('kps-alarms', j); } catch (e) {}
+  try { if (NA) NA.setAlarms(j); } catch (e) {}
+};
+// pick up alarms the background service fired while the app was closed or hidden
+function syncNative() {
+  if (!NA) return;
+  let j;
+  try { j = JSON.parse(NA.getAlarms() || 'null'); } catch (e) { return; }
+  if (!Array.isArray(j) || JSON.stringify(j) === JSON.stringify(alarms)) return;
+  const fresh = j.filter(a => a.fired && alarms.some(b => b.at === a.at && !b.fired));
+  alarms = j;
+  try { localStorage.setItem('kps-alarms', JSON.stringify(alarms)); } catch (e) {}
+  renderAlarms(); listConnect();
+  if (fresh.length) { const a = fresh[fresh.length - 1]; $('toastT').textContent = `${aText(a)} gekomen (om ${hms(a.fired)})`; $('toast').hidden = false; }
+}
+if (NA) { setInterval(syncNative, 2000); document.addEventListener('visibilitychange', syncNative); }
+const aText = a => a.k === 'rsi'
+  ? `${a.s} RSI ${a.len} (${a.lab}) is ${a.up ? 'boven' : 'onder'} ${fmt(a.p, Number.isInteger(a.p) ? 0 : 1)}`
+  : `${a.s} is ${a.up ? 'boven' : 'onder'} ${fmt(a.p, a.d)}`;
+const lines = [];
+const nowPrice = s => s === sym() && agg.length ? agg[agg.length - 1].c : tick[s] ? tick[s].c : null;
+const parseP = v => { v = String(v).replace(/\s/g, ''); if (v.includes(',')) v = v.replace(/\./g, '').replace(',', '.'); return parseFloat(v); };
+const inP = p => p.toFixed(prec).replace('.', ',');
+
+function drawAlarmLines() {
+  for (const [ser, l] of lines.splice(0)) try { ser.removePriceLine(l); } catch (e) {}
+  for (const a of alarms) if (a.s === sym() && !a.fired && a.k === 'rsi' && a.iv === S.iv && typeof rsiS !== 'undefined' && rsiS)
+    lines.push([rsiS, rsiS.createPriceLine({price: a.p, color: '#f7a600', lineWidth: 1, lineStyle: LC.LineStyle.Dashed, axisLabelVisible: true, title: 'Alarm'})]);
+  for (const a of alarms) if (a.s === sym() && !a.fired && !a.k)
+    for (const ser of [candle, area])
+      lines.push([ser, ser.createPriceLine({price: a.p, color: '#f7a600', lineWidth: 1, lineStyle: LC.LineStyle.Dashed, axisLabelVisible: true, title: 'Alarm'})]);
+}
+function renderAlarms() {
+  const n = alarms.filter(a => !a.fired).length;
+  $('bellN').textContent = n; $('bellN').hidden = !n;
+  $('aSym').textContent = sym();
+  const p = nowPrice(sym());
+  $('aNow').textContent = p == null ? '–' : fmt(p, prec);
+  $('aList').innerHTML = alarms.length
+    ? alarms.map((a, i) => `<div class="al${a.fired ? ' done' : ''}"><span>${aText(a)}${a.fired ? ' · afgegaan om ' + hms(a.fired) : ''}</span><button data-i="${i}" aria-label="Alarm verwijderen">✕</button></div>`).join('')
+    : '<p style="color:var(--mute);margin:6px 0">Nog geen alarmen.</p>';
+  drawAlarmLines();
+}
+let actx = null;
+document.addEventListener('pointerdown', () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) {} });
+function beep() {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    for (const t of [0, 0.3, 0.6]) {
+      const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + t;
+      o.frequency.value = 880; o.connect(g); g.connect(actx.destination);
+      g.gain.setValueAtTime(0.3, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.25);
+      o.start(t0); o.stop(t0 + 0.25);
+    }
+  } catch (e) {}
+}
+function checkAlarms(s, price) {
+  if (NA && document.visibilityState !== 'visible') return; // the background service handles it
+  let hit = false;
+  for (const a of alarms) if (!a.fired && !a.k && a.s === s && (a.up ? price >= a.p : price <= a.p)) { a.fired = Date.now(); hit = true; fire(a, price); }
+  if (hit) { saveA(); renderAlarms(); }
+}
+function fire(a, price) {
+  const msg = `${aText(a)} gekomen (nu ${a.k === 'rsi' ? fmt(price, 1) : fmt(price, a.d)})`;
+  $('toastT').textContent = msg; $('toast').hidden = false;
+  beep();
+  try { if (navigator.vibrate) navigator.vibrate([400, 150, 400]); } catch (e) {}
+  try { if (window.KoersApp) window.KoersApp.notify((a.k === 'rsi' ? 'RSI-alarm ' : 'Prijsalarm ') + a.s, msg); } catch (e) {}
+}
+let aMode = 'p';
+function setAMode(m) {
+  aMode = m;
+  for (const b of $('aMode').querySelectorAll('button')) b.classList.toggle('on', b.dataset.m === m);
+  $('aPriceBox').hidden = m !== 'p'; $('aRsiBox').hidden = m !== 'r';
+  $('aErr').textContent = '';
+  if (m === 'r') {
+    const r = rsiNow();
+    $('rLen').textContent = S.ind.rsi.len; $('rIv').textContent = ivLabel(S.iv);
+    $('rNow').textContent = r == null ? '–' : fmt(r, 1);
+    if (!$('aRsi').value) $('aRsi').value = r != null && r > 50 ? '70' : '30';
+  }
+}
+$('aMode').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setAMode(b.dataset.m); });
+$('rSteps').addEventListener('click', e => { const b = e.target.closest('button'); if (b) $('aRsi').value = b.dataset.r; });
+function openSheet() {
+  const p = nowPrice(sym());
+  $('aPrice').value = p == null ? '' : inP(p);
+  $('aRsi').value = '';
+  setAMode(aMode);
+  $('aErr').textContent = '';
+  renderAlarms();
+  $('sheet').hidden = false;
+}
+$('bell').addEventListener('click', openSheet);
+$('aClose').addEventListener('click', () => { $('sheet').hidden = true; });
+$('sheet').addEventListener('click', e => { if (e.target === $('sheet')) $('sheet').hidden = true; });
+$('toast').addEventListener('click', () => { $('toast').hidden = true; });
+document.querySelector('.steps').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const base = parseP($('aPrice').value) || nowPrice(sym());
+  if (base) $('aPrice').value = inP(base * (1 + +b.dataset.p / 100));
+});
+$('aAdd').addEventListener('click', () => {
+  if (aMode === 'r') {
+    const lv = parseP($('aRsi').value), r = rsiNow();
+    if (!(lv > 0 && lv < 100)) { $('aErr').textContent = 'Kies een RSI-niveau tussen 1 en 99.'; return; }
+    if (r == null) { $('aErr').textContent = 'Er zijn nog te weinig kaarsen om de RSI te berekenen.'; return; }
+    const v = Math.round(lv * 10) / 10;
+    if (Math.abs(v - r) < 0.05) { $('aErr').textContent = 'Kies een niveau boven of onder de huidige RSI.'; return; }
+    alarms.push({k: 'rsi', s: sym(), p: v, up: v > r, iv: S.iv, lab: ivLabel(S.iv), len: S.ind.rsi.len, d: 1, at: Date.now()});
+    saveA(); renderAlarms(); listConnect();
+    $('aErr').textContent = '';
+    try { if (window.KoersApp) window.KoersApp.askNotify(); } catch (e) {}
+    return;
+  }
+  const p = parseP($('aPrice').value), now = nowPrice(sym());
+  if (!(p > 0)) { $('aErr').textContent = 'Vul een geldige prijs in.'; return; }
+  if (now == null) { $('aErr').textContent = 'Er is nog geen koers binnen. Probeer het zo opnieuw.'; return; }
+  const r = +p.toFixed(prec);
+  if (r === now) { $('aErr').textContent = 'Kies een prijs boven of onder de huidige koers.'; return; }
+  alarms.push({s: sym(), p: r, up: r > now, d: prec, at: Date.now()});
+  saveA(); renderAlarms(); listConnect();
+  $('aErr').textContent = '';
+  try { if (window.KoersApp) window.KoersApp.askNotify(); } catch (e) {}
+});
+// ---------- RSI alarms ----------
+function rsiNow(len = S.ind.rsi.len) {
+  if (typeof rsiCalc !== 'function' || !agg.length) return null;
+  const arr = S.ind.rsi.on && len === S.ind.rsi.len && IV.rsi.length ? IV.rsi : rsiCalc(agg, len);
+  return arr.length ? arr[arr.length - 1].value : null;
+}
+function rsiHit(a, r) {
+  if (a.fired || r == null || !(a.up ? r >= a.p : r <= a.p)) return false;
+  a.fired = Date.now(); fire(a, r); return true;
+}
+const mayCheck = () => !(NA && document.visibilityState !== 'visible'); // in the background the service checks
+function checkRsiLive() {
+  if (!mayCheck()) return;
+  let hit = false;
+  for (const a of alarms) if (a.k === 'rsi' && !a.fired && a.s === sym() && a.iv === S.iv) hit = rsiHit(a, rsiNow(a.len)) || hit;
+  if (hit) { saveA(); renderAlarms(); }
+}
+async function fetchRsi(s, iv, len) {
+  const nat = NATIVE[iv], need = len * 4 + 2;
+  const get = async (interval, lim, end) => {
+    for (const base of REST) {
+      try {
+        const j = await (await fetch(`${base}/api/v3/klines?symbol=${s}&interval=${interval}&limit=${lim}` + (end ? `&endTime=${end}` : ''))).json();
+        if (Array.isArray(j)) return j.map(k => ({t: k[0], c: +k[4]}));
+      } catch (e) {}
+    }
+    return null;
+  };
+  let rows = [];
+  if (nat) rows = await get(nat, Math.min(1000, Math.max(need, len * 10))) || [];
+  else {
+    let end = 0;
+    for (let pg = 0; pg < 8; pg++) {
+      const r = await get('1s', 1000, end); if (!r || !r.length) break;
+      rows = r.concat(rows); end = r[0].t - 1;
+      if ((rows[rows.length - 1].t - rows[0].t) / 1000 / iv >= need) break;
+    }
+    const ms = iv * 1000, out = [];
+    for (const b of rows) { const t = Math.floor(b.t / ms) * ms, a = out[out.length - 1]; if (a && a.t === t) a.c = b.c; else out.push({t, c: b.c}); }
+    rows = out;
+  }
+  const r = rsiCalc(rows, len);
+  return r.length ? r[r.length - 1].value : null;
+}
+let rsiBusy = false;
+async function checkRsiRemote() {
+  if (rsiBusy || !mayCheck()) return;
+  const todo = alarms.filter(a => a.k === 'rsi' && !a.fired && !(a.s === sym() && a.iv === S.iv));
+  if (!todo.length) return;
+  rsiBusy = true;
+  try {
+    const seen = new Map(); let hit = false;
+    for (const a of todo) {
+      const key = a.s + '|' + a.iv + '|' + a.len;
+      if (!seen.has(key)) seen.set(key, await fetchRsi(a.s, a.iv, a.len).catch(() => null));
+      hit = rsiHit(a, seen.get(key)) || hit;
+    }
+    if (hit) { saveA(); renderAlarms(); }
+  } finally { rsiBusy = false; }
+}
+setInterval(checkRsiRemote, 15000);
+window.fetchRsiTest = fetchRsi; // used by the automated tests
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkRsiRemote(); });
+
+function batState() {
+  if (!NA) return;
+  $('bgBox').hidden = false; $('aBg').hidden = false;
+  let ok = false; try { ok = NA.batteryFree(); } catch (e) {}
+  $('batState').textContent = ok ? 'Batterijbesparing staat uit voor deze app. Alarmen werken betrouwbaar op de achtergrond.' : 'Batterijbesparing staat nog aan.';
+  $('batBtn').disabled = ok;
+}
+$('batBtn').addEventListener('click', () => { try { NA.askBattery(); } catch (e) {} });
+document.addEventListener('visibilitychange', batState);
+batState();
+$('aList').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  alarms.splice(+b.dataset.i, 1); saveA(); renderAlarms(); listConnect();
+});
+
+// ---------- indicators (MA, VWAP, RSI, Bollinger, MACD) ----------
+const lineOpt = color => ({color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false});
+const maS1 = chart.addSeries(LC.LineSeries, lineOpt('#f7a600'));
+const maS2 = chart.addSeries(LC.LineSeries, lineOpt('#e040fb'));
+const vwapS = chart.addSeries(LC.LineSeries, lineOpt('#00bcd4'));
+const bbOpt = Object.assign(lineOpt('rgba(100,181,246,.9)'), {lineWidth: 1});
+const bbU = chart.addSeries(LC.LineSeries, bbOpt);
+const bbM = chart.addSeries(LC.LineSeries, Object.assign({}, bbOpt, {color: 'rgba(100,181,246,.6)', lineStyle: LC.LineStyle.Dashed}));
+const bbL = chart.addSeries(LC.LineSeries, bbOpt);
+let rsiS = null, macdL = null, macdSg = null, macdH = null, oscKey = '';
+const IKEYS = ['ma1', 'ma2', 'vwap', 'rsi', 'bbU', 'bbM', 'bbL', 'macd', 'sig', 'hist'];
+let IV = {};
+const IVmap = {};
+for (const k of IKEYS) { IV[k] = []; IVmap[k] = new Map(); }
+
+function sma(src, n) {
+  const out = []; let sum = 0;
+  for (let i = 0; i < src.length; i++) {
+    sum += src[i].c; if (i >= n) sum -= src[i - n].c;
+    if (i >= n - 1) out.push({time: tsec(src[i].t), value: sum / n});
+  }
+  return out;
+}
+function ema(src, n) {
+  const out = [], k = 2 / (n + 1); let e = 0, sum = 0;
+  for (let i = 0; i < src.length; i++) {
+    if (i < n) { sum += src[i].c; if (i === n - 1) { e = sum / n; out.push({time: tsec(src[i].t), value: e}); } continue; }
+    e = src[i].c * k + e * (1 - k);
+    out.push({time: tsec(src[i].t), value: e});
+  }
+  return out;
+}
+function vwapCalc(src) {
+  const out = []; let day = -1, pv = 0, vv = 0;
+  for (const b of src) {
+    const dn = Math.floor(b.t / 86400000), dt = new Date(b.t);
+    const d = S.iv < 14400 ? dn : S.iv < 86400 ? Math.floor((dn + 3) / 7) : dt.getUTCFullYear() * 12 + dt.getUTCMonth();
+    if (d !== day) { day = d; pv = 0; vv = 0; }
+    const tp = (b.h + b.l + b.c) / 3;
+    pv += tp * b.v; vv += b.v;
+    out.push({time: tsec(b.t), value: vv ? pv / vv : tp});
+  }
+  return out;
+}
+function rsiCalc(src, n) {
+  const out = []; let ag = 0, al = 0;
+  for (let i = 1; i < src.length; i++) {
+    const ch = src[i].c - src[i - 1].c, g = Math.max(ch, 0), l = Math.max(-ch, 0);
+    if (i <= n) { ag += g / n; al += l / n; if (i < n) continue; }
+    else { ag = (ag * (n - 1) + g) / n; al = (al * (n - 1) + l) / n; }
+    out.push({time: tsec(src[i].t), value: al === 0 ? (ag === 0 ? 50 : 100) : 100 - 100 / (1 + ag / al)});
+  }
+  return out;
+}
+function bbCalc(src, n, m) {
+  const U = [], M = [], L = [];
+  for (let i = n - 1; i < src.length; i++) {
+    let sum = 0; for (let j = i - n + 1; j <= i; j++) sum += src[j].c;
+    const mean = sum / n; let q = 0;
+    for (let j = i - n + 1; j <= i; j++) { const d = src[j].c - mean; q += d * d; }
+    const sd = Math.sqrt(q / n), time = tsec(src[i].t);
+    U.push({time, value: mean + m * sd}); M.push({time, value: mean}); L.push({time, value: mean - m * sd});
+  }
+  return [U, M, L];
+}
+function emaVals(vals, n) {
+  // vals may start with nulls; EMA seeded with SMA of first n valid values
+  const out = new Array(vals.length).fill(null), k = 2 / (n + 1);
+  let cnt = 0, sum = 0, e = null;
+  for (let i = 0; i < vals.length; i++) {
+    const v = vals[i]; if (v == null) continue;
+    if (e == null) { sum += v; cnt++; if (cnt === n) { e = sum / n; out[i] = e; } continue; }
+    e = v * k + e * (1 - k); out[i] = e;
+  }
+  return out;
+}
+function macdCalc(src, f, sl, sg) {
+  const c = src.map(b => b.c), ef = emaVals(c, f), es = emaVals(c, sl);
+  const md = c.map((_, i) => ef[i] != null && es[i] != null ? ef[i] - es[i] : null);
+  const sig = emaVals(md, sg), A = [], B = [], H = [];
+  let prev = null;
+  for (let i = 0; i < src.length; i++) {
+    if (md[i] == null) continue;
+    const time = tsec(src[i].t);
+    A.push({time, value: md[i]});
+    if (sig[i] == null) continue;
+    const h = md[i] - sig[i];
+    B.push({time, value: sig[i]});
+    H.push({time, value: h, color: h >= 0 ? (prev == null || h >= prev ? '#26a69a' : '#b2dfdb') : (prev == null || h <= prev ? '#ff5252' : '#ffcdd2')});
+    prev = h;
+  }
+  return [A, B, H];
+}
+function indCalc() {
+  const I = S.ind;
+  const ma = m => m.on && agg.length >= m.len ? (m.type === 'SMA' ? sma(agg, m.len) : ema(agg, m.len)) : [];
+  const bb = I.bb.on && agg.length >= I.bb.len ? bbCalc(agg, I.bb.len, I.bb.mult) : [[], [], []];
+  const mc = I.macd.on ? macdCalc(agg, I.macd.fast, I.macd.slow, I.macd.signal) : [[], [], []];
+  IV = {ma1: ma(I.ma1), ma2: ma(I.ma2), vwap: I.vwap.on ? vwapCalc(agg) : [], rsi: I.rsi.on ? rsiCalc(agg, I.rsi.len) : [],
+    bbU: bb[0], bbM: bb[1], bbL: bb[2], macd: mc[0], sig: mc[1], hist: mc[2]};
+  for (const k in IV) { IVmap[k].clear(); for (const p of IV[k]) IVmap[k].set(p.time, p.value); }
+}
+function ensureOsc() {
+  const key = (S.ind.rsi.on ? 'r' : '') + (S.ind.macd.on ? 'm' : '');
+  if (key === oscKey) return;
+  oscKey = key;
+  for (const x of [rsiS, macdH, macdL, macdSg]) if (x) try { chart.removeSeries(x); } catch (e) {}
+  rsiS = macdL = macdSg = macdH = null;
+  try { while (chart.panes().length > 1) chart.removePane(chart.panes().length - 1); } catch (e) {}
+  let pane = 1;
+  if (S.ind.rsi.on) {
+    rsiS = chart.addSeries(LC.LineSeries, {color: '#b39ddb', lineWidth: 2, priceLineVisible: false, lastValueVisible: true,
+      priceFormat: {type: 'custom', minMove: 0.1, formatter: v => v.toFixed(1).replace('.', ',')},
+      autoscaleInfoProvider: () => ({priceRange: {minValue: 0, maxValue: 100}})}, pane++);
+    for (const v of [70, 30]) rsiS.createPriceLine({price: v, color: 'rgba(149,152,161,.6)', lineWidth: 1, lineStyle: LC.LineStyle.Dashed, axisLabelVisible: false, title: ''});
+  }
+  if (S.ind.macd.on) {
+    const mf = {type: 'custom', minMove: 10 ** -(prec + 2), formatter: p => fmtI(p, Math.min(prec + 2, 8))};
+    macdH = chart.addSeries(LC.HistogramSeries, {priceLineVisible: false, lastValueVisible: false, priceFormat: mf}, pane);
+    macdL = chart.addSeries(LC.LineSeries, {color: '#2962ff', lineWidth: 2, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, priceFormat: mf}, pane);
+    macdSg = chart.addSeries(LC.LineSeries, {color: '#ff6d00', lineWidth: 2, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, priceFormat: mf}, pane);
+    pane++;
+  }
+  oscStretch();
+  drawAlarmLines();
+}
+function oscStretch() {
+  const short = innerHeight < 540;
+  try { const ps = chart.panes(); ps[0].setStretchFactor(1); for (let i = 1; i < ps.length; i++) ps[i].setStretchFactor(short ? (ps.length > 2 ? 0.2 : 0.26) : (ps.length > 2 ? 0.28 : 0.32)); } catch (e) {}
+}
+let lastShort = innerHeight < 540;
+addEventListener('resize', () => { const sh = innerHeight < 540; if (sh !== lastShort) { lastShort = sh; oscStretch(); } schedule(); });
+const indSeries = () => [[maS1, 'ma1'], [maS2, 'ma2'], [vwapS, 'vwap'], [bbU, 'bbU'], [bbM, 'bbM'], [bbL, 'bbL'], [rsiS, 'rsi'], [macdH, 'hist'], [macdL, 'macd'], [macdSg, 'sig']];
+function indAll() {
+  ensureOsc(); indCalc();
+  for (const [ser, k] of indSeries()) if (ser) ser.setData(IV[k]);
+}
+function indLive() {
+  indCalc();
+  checkRsiLive();
+  for (const [ser, k] of indSeries()) {
+    const arr = IV[k];
+    if (!ser || !arr.length) continue;
+    try { ser.update(arr[arr.length - 1]); } catch (e) { ser.setData(arr); }
+  }
+}
+function indLegend(t) {
+  const I = S.ind, ts = tsec(t), parts = [];
+  const v = k => IVmap[k].get(ts);
+  if (I.ma1.on) parts.push(`<span><i style="color:#f7a600">${I.ma1.type} ${I.ma1.len}</i> ${v('ma1') == null ? '–' : fmt(v('ma1'), prec)}</span>`);
+  if (I.ma2.on) parts.push(`<span><i style="color:#e040fb">${I.ma2.type} ${I.ma2.len}</i> ${v('ma2') == null ? '–' : fmt(v('ma2'), prec)}</span>`);
+  if (I.vwap.on) parts.push(`<span><i style="color:#00bcd4">VWAP</i> ${v('vwap') == null ? '–' : fmt(v('vwap'), prec)}</span>`);
+  if (I.bb.on) parts.push(`<span class="g"><i style="color:#64b5f6">BB ${I.bb.len} ${String(I.bb.mult).replace('.', ',')}</i> ${v('bbU') == null ? '–' : fmt(v('bbU'), prec) + ' ' + fmt(v('bbM'), prec) + ' ' + fmt(v('bbL'), prec)}</span>`);
+  if (I.rsi.on) { const r = v('rsi'); parts.push(`<span><i style="color:#b39ddb">RSI ${I.rsi.len}</i> <span class="${r >= 70 ? 'down' : r <= 30 ? 'up' : ''}">${r == null ? '–' : r.toFixed(1).replace('.', ',')}</span></span>`); }
+  if (I.macd.on) { const h = v('hist'), f = x => x == null ? '–' : fmtI(x, Math.min(prec + 2, 8));
+    parts.push(`<span class="g"><i style="color:#2962ff">MACD ${I.macd.fast} ${I.macd.slow} ${I.macd.signal}</i> <span style="color:#2962ff">${f(v('macd'))}</span> <span style="color:#ff6d00">${f(v('sig'))}</span> <span class="${h == null ? '' : h >= 0 ? 'up' : 'down'}">${f(h)}</span></span>`); }
+  return parts.length ? `<div class="ind" title="Tik om indicatoren aan of uit te zetten">${parts.join(' ')}</div>` : '';
+}
+function indForm() {
+  const I = S.ind;
+  $('i_ma1').checked = I.ma1.on; $('i_ma1t').value = I.ma1.type; $('i_ma1l').value = I.ma1.len;
+  $('i_ma2').checked = I.ma2.on; $('i_ma2t').value = I.ma2.type; $('i_ma2l').value = I.ma2.len;
+  $('i_vwap').checked = I.vwap.on;
+  $('i_rsi').checked = I.rsi.on; $('i_rsil').value = I.rsi.len;
+  $('i_bb').checked = I.bb.on; $('i_bbl').value = I.bb.len; $('i_bbm').value = I.bb.mult;
+  $('i_macd').checked = I.macd.on; $('i_mf').value = I.macd.fast; $('i_ms').value = I.macd.slow; $('i_mg').value = I.macd.signal;
+}
+const clampI = (v, lo, hi, d) => { v = parseInt(v, 10); return v >= lo && v <= hi ? v : d; };
+$('indSheet').addEventListener('change', () => {
+  const I = S.ind;
+  I.ma1 = {on: $('i_ma1').checked, type: $('i_ma1t').value, len: clampI($('i_ma1l').value, 1, 500, I.ma1.len)};
+  I.ma2 = {on: $('i_ma2').checked, type: $('i_ma2t').value, len: clampI($('i_ma2l').value, 1, 500, I.ma2.len)};
+  I.vwap = {on: $('i_vwap').checked};
+  I.rsi = {on: $('i_rsi').checked, len: clampI($('i_rsil').value, 2, 200, I.rsi.len)};
+  const bm = parseFloat(String($('i_bbm').value).replace(',', '.'));
+  I.bb = {on: $('i_bb').checked, len: clampI($('i_bbl').value, 2, 500, I.bb.len), mult: bm >= 0.1 && bm <= 10 ? bm : I.bb.mult};
+  const mf = clampI($('i_mf').value, 1, 200, I.macd.fast), ms = clampI($('i_ms').value, 2, 400, I.macd.slow);
+  I.macd = {on: $('i_macd').checked, fast: Math.min(mf, ms), slow: Math.max(mf, ms), signal: clampI($('i_mg').value, 1, 200, I.macd.signal)};
+  save(); indForm(); indAll(); schedule();
+});
+$('fx').addEventListener('click', () => { indForm(); $('indSheet').hidden = false; });
+$('indClose').addEventListener('click', () => { $('indSheet').hidden = true; });
+const openInd = () => { indForm(); $('indSheet').hidden = false; };
+const indSetAll = on => { for (const k in S.ind) S.ind[k].on = on; save(); indForm(); indAll(); head(); schedule(); };
+function setFs(on) {
+  document.body.classList.toggle('fs', on);
+  try { chart.clearCrosshairPosition(); } catch (e) {}
+  hoverT = null;
+  if (NA && NA.setFullscreen) try { NA.setFullscreen(on); } catch (e) {}
+  schedule();
+}
+$('fsBtn').addEventListener('click', () => setFs(true));
+for (const id of ['fsBtn', 'fsX']) $(id).addEventListener('pointerdown', e => e.stopPropagation());
+$('fsX').addEventListener('click', () => setFs(false));
+// Android back button: close what is open before leaving the app
+window.koersBack = () => {
+  for (const id of ['ivSheet', 'indSheet', 'sheet']) if (!$(id).hidden) { $(id).hidden = true; return true; }
+  if (!$('toast').hidden) { $('toast').hidden = true; return true; }
+  if (tool) { setTool(null); return true; }
+  if (!$('dtools').hidden) { $('pen').click(); return true; }
+  if (document.body.classList.contains('fs')) { setFs(false); return true; }
+  if (S.tab !== 'chartView') { setTab('chartView'); return true; }
+  return false;
+};
+$('legend').addEventListener('click', e => {
+  if (e.target.closest('.ind')) openInd();
+  else if (e.target.closest('.t')) { S.legMin = !S.legMin; save(); head(); }
+});
+setInterval(() => { if (S.iv >= 5 && !document.hidden) schedule(); }, 1000);
+$('mInd').addEventListener('click', openInd);
+$('mIndOff').addEventListener('click', () => { indSetAll(false); });
+$('indAllOn').addEventListener('click', () => indSetAll(true));
+$('indAllOff').addEventListener('click', () => indSetAll(false));
+$('indSheet').addEventListener('click', e => { if (e.target === $('indSheet')) $('indSheet').hidden = true; });
+
+// ---------- drawing tools ----------
+const dcv = $('dcv'), dctx = dcv.getContext('2d');
+const DCOL = ['#2962ff', '#f7a600', '#e91e63', '#00bcd4', '#d1d4dc'];
+let draws = {};
+try { draws = JSON.parse(localStorage.getItem('kps-draw') || '{}') || {}; } catch (e) {}
+const saveD = () => { try { localStorage.setItem('kps-draw', JSON.stringify(draws)); } catch (e) {} };
+const myDraws = () => draws[sym()] || (draws[sym()] = []);
+let tool = null, dcolor = 0, pend = null, hov = null, down = null, clrArmed = 0;
+try { dcolor = +localStorage.getItem('kps-dcol') || 0; } catch (e) {}
+const HINTS = {trend: 'Tik op het beginpunt en daarna op het eindpunt, of sleep.', h: 'Tik op de prijs voor een horizontale lijn.', v: 'Tik op het moment voor een verticale lijn.', erase: 'Tik op een lijn om hem te wissen.', fib: 'Fibonacci: tik op de top en daarna op de bodem (of andersom), of sleep.'};
+const FIB = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
+const TWO = t => t === 'trend' || t === 'fib';
+
+// time (ms) <-> fractional bar index, so lines keep their place when the interval changes
+function tToL(t) {
+  const n = agg.length; if (!n) return null;
+  const ms = S.iv * 1000;
+  if (t >= agg[n - 1].t) return n - 1 + (t - agg[n - 1].t) / ms;
+  if (t <= agg[0].t) return (t - agg[0].t) / ms;
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (agg[m].t <= t) lo = m; else hi = m; }
+  return lo + (t - agg[lo].t) / (agg[hi].t - agg[lo].t);
+}
+function lToT(l) {
+  const n = agg.length; if (!n) return null;
+  const ms = S.iv * 1000;
+  if (l >= n - 1) return agg[n - 1].t + (l - (n - 1)) * ms;
+  if (l <= 0) return agg[0].t + l * ms;
+  const i = Math.floor(l);
+  return agg[i].t + (l - i) * (agg[i + 1].t - agg[i].t);
+}
+const dser = () => S.line ? area : candle;
+const xOf = t => { const l = tToL(t); return l == null ? null : chart.timeScale().logicalToCoordinate(l); };
+const yOf = p => dser().priceToCoordinate(p);
+function fromXY(x, y) {
+  const l = chart.timeScale().coordinateToLogical(x), p = dser().coordinateToPrice(y);
+  return l == null || p == null ? null : {t: lToT(l), p: +p};
+}
+const dpos = e => { const r = dcv.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top}; };
+
+let dDirty = true;
+function drawAll() {
+  let ps; try { ps = chart.paneSize(0); } catch (e) { return; }
+  if (!ps || !ps.width) return;
+  const d = devicePixelRatio || 1, W2 = Math.round(ps.width * d), H2 = Math.round(ps.height * d);
+  if (dcv.width !== W2 || dcv.height !== H2) { dcv.width = W2; dcv.height = H2; dcv.style.width = ps.width + 'px'; dcv.style.height = ps.height + 'px'; }
+  $('dtools').style.top = Math.max(8, ps.height - 54) + 'px';
+  $('dhint').style.top = Math.max(8, ps.height - 98) + 'px';
+  const list = (draws[sym()] || []).slice();
+  if (!list.length && !tool && !dDirty) return; // nothing drawn: skip canvas work on every tick
+  dDirty = list.length > 0 || !!tool;
+  dctx.setTransform(d, 0, 0, d, 0, 0);
+  dctx.clearRect(0, 0, ps.width, ps.height);
+  if (!agg.length) return;
+  if (TWO(tool) && pend && hov) list.push({k: tool, a: pend, b: hov, c: dcolor, pre: 1});
+  dctx.lineWidth = 2; dctx.font = '12px -apple-system,Segoe UI,Roboto,sans-serif';
+  for (const g of list) {
+    const col = DCOL[g.c] || DCOL[0];
+    dctx.strokeStyle = col; dctx.fillStyle = col;
+    dctx.setLineDash(g.pre ? [6, 4] : []);
+    dctx.beginPath();
+    if (g.k === 'h') {
+      const y = yOf(g.a.p); if (y == null) continue;
+      dctx.moveTo(0, y); dctx.lineTo(ps.width, y); dctx.stroke();
+      const txt = fmt(g.a.p, prec), w = dctx.measureText(txt).width + 10;
+      dctx.fillRect(ps.width - w, y - 9, w, 18); dctx.fillStyle = '#131722'; dctx.textBaseline = 'middle'; dctx.fillText(txt, ps.width - w + 5, y);
+    } else if (g.k === 'v') {
+      const x = xOf(g.a.t); if (x == null) continue;
+      dctx.moveTo(x, 0); dctx.lineTo(x, ps.height); dctx.stroke();
+    } else if (g.k === 'fib') {
+      const ax = xOf(g.a.t), bx = xOf(g.b.t); if (ax == null || bx == null) continue;
+      const x0 = Math.min(ax, bx), x1 = ps.width;
+      dctx.textBaseline = 'bottom';
+      for (const f of FIB) {
+        const pr = g.b.p + (g.a.p - g.b.p) * f, y = yOf(pr); if (y == null) continue;
+        dctx.globalAlpha = f === 0 || f === 1 ? 1 : 0.75;
+        dctx.beginPath(); dctx.moveTo(x0, y); dctx.lineTo(x1, y); dctx.stroke();
+        dctx.fillText(`${f} (${fmt(pr, prec)})`, x0 + 4, y - 2);
+      }
+      dctx.globalAlpha = 0.25; dctx.setLineDash([3, 3]);
+      const ay = yOf(g.a.p), by = yOf(g.b.p);
+      if (ay != null && by != null) { dctx.beginPath(); dctx.moveTo(ax, ay); dctx.lineTo(bx, by); dctx.stroke(); }
+      dctx.globalAlpha = 1; dctx.setLineDash(g.pre ? [6, 4] : []);
+    } else {
+      const ax = xOf(g.a.t), ay = yOf(g.a.p), bx = xOf(g.b.t), by = yOf(g.b.p);
+      if ([ax, ay, bx, by].some(v => v == null)) continue;
+      dctx.moveTo(ax, ay); dctx.lineTo(bx, by); dctx.stroke();
+      for (const [x, y] of [[ax, ay], [bx, by]]) { dctx.beginPath(); dctx.arc(x, y, 3.5, 0, 7); dctx.fill(); }
+    }
+  }
+  dctx.setLineDash([]);
+  if (TWO(tool) && pend) {
+    const x = xOf(pend.t), y = yOf(pend.p);
+    if (x != null && y != null) { dctx.fillStyle = DCOL[dcolor]; dctx.beginPath(); dctx.arc(x, y, 5, 0, 7); dctx.fill(); }
+  }
+}
+
+function setTool(t) {
+  tool = t && t !== tool ? t : null;
+  pend = hov = down = null;
+  dcv.classList.toggle('on', !!tool);
+  $('wrap').classList.toggle('drawing', !!tool);
+  chart.applyOptions({handleScroll: !tool, handleScale: !tool});
+  for (const b of $('dtools').querySelectorAll('[data-tool]')) b.classList.toggle('on', b.dataset.tool === tool);
+  $('dhint').hidden = !tool; $('dhint').textContent = tool ? HINTS[tool] : '';
+  schedule();
+}
+function addDraw(g) { myDraws().push(g); saveD(); setTool(null); }
+function segDist(p, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy;
+  const u = L ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L)) : 0;
+  return Math.hypot(p.x - a.x - u * dx, p.y - a.y - u * dy);
+}
+function eraseAt(p) {
+  const list = myDraws();
+  let best = -1, bd = 16;
+  list.forEach((g, i) => {
+    let dd = Infinity;
+    if (g.k === 'h') { const y = yOf(g.a.p); if (y != null) dd = Math.abs(p.y - y); }
+    else if (g.k === 'v') { const x = xOf(g.a.t); if (x != null) dd = Math.abs(p.x - x); }
+    else if (g.k === 'fib') { const ax = xOf(g.a.t), bx = xOf(g.b.t); if (ax != null && bx != null && p.x >= Math.min(ax, bx) - 16) for (const f of FIB) { const y = yOf(g.b.p + (g.a.p - g.b.p) * f); if (y != null) dd = Math.min(dd, Math.abs(p.y - y)); } }
+    else { const a = {x: xOf(g.a.t), y: yOf(g.a.p)}, b = {x: xOf(g.b.t), y: yOf(g.b.p)}; if (a.x != null && a.y != null && b.x != null && b.y != null) dd = segDist(p, a, b); }
+    if (dd < bd) { bd = dd; best = i; }
+  });
+  if (best >= 0) { list.splice(best, 1); saveD(); schedule(); }
+}
+dcv.addEventListener('pointerdown', e => {
+  if (!tool) return;
+  e.preventDefault();
+  const p = dpos(e);
+  if (tool === 'erase') { eraseAt(p); return; }
+  const pt = fromXY(p.x, p.y); if (!pt) return;
+  if (tool === 'h') { addDraw({k: 'h', a: pt, c: dcolor}); return; }
+  if (tool === 'v') { addDraw({k: 'v', a: pt, c: dcolor}); return; }
+  if (!pend) { pend = hov = pt; down = p; dcv.setPointerCapture(e.pointerId); $('dhint').textContent = 'Tik nu op het eindpunt.'; }
+  else addDraw({k: tool, a: pend, b: pt, c: dcolor});
+  schedule();
+});
+dcv.addEventListener('pointermove', e => {
+  if (!TWO(tool) || !pend) return;
+  const p = dpos(e), pt = fromXY(p.x, p.y);
+  if (pt) { hov = pt; schedule(); }
+});
+dcv.addEventListener('pointerup', e => {
+  if (!TWO(tool) || !pend || !down) return;
+  const p = dpos(e);
+  if (Math.hypot(p.x - down.x, p.y - down.y) > 14) { const pt = fromXY(p.x, p.y); if (pt) addDraw({k: tool, a: pend, b: pt, c: dcolor}); }
+  down = null;
+});
+function syncCol() { $('dcol').querySelector('.sw').style.background = DCOL[dcolor]; }
+syncCol();
+$('pen').addEventListener('click', () => {
+  const show = $('dtools').hidden;
+  $('dtools').hidden = !show; $('pen').classList.toggle('on', show);
+  if (!show) setTool(null);
+});
+$('dtools').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.tool) { setTool(b.dataset.tool); return; }
+  if (b.id === 'dcol') { dcolor = (dcolor + 1) % DCOL.length; try { localStorage.setItem('kps-dcol', dcolor); } catch (e) {} syncCol(); return; }
+  if (b.id === 'dclr') {
+    if (!myDraws().length) return;
+    if (Date.now() - clrArmed < 3000) { draws[sym()] = []; saveD(); clrArmed = 0; b.classList.remove('warn'); $('dhint').hidden = true; schedule(); return; }
+    clrArmed = Date.now(); b.classList.add('warn');
+    $('dhint').textContent = `Tik nogmaals om alle lijnen van ${sym()} te wissen.`; $('dhint').hidden = false;
+    setTimeout(() => { if (Date.now() - clrArmed >= 2900) { b.classList.remove('warn'); if (!tool) $('dhint').hidden = true; } }, 3000);
+  }
+});
+
+// ---------- events ----------
+$('rng').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setRange(+b.dataset.r); });
+$('ivs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'ivBtn') { $('ivCustom').value = ''; $('ivErr').textContent = ''; $('ivSheet').hidden = false; return; }
+  setSpan(+b.dataset.s);
+});
+$('ivGrid').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { $('ivSheet').hidden = true; setSpan(+b.dataset.s); } });
+$('ivSheet').addEventListener('click', e => { if (e.target === $('ivSheet')) $('ivSheet').hidden = true; });
+$('ivClose').addEventListener('click', () => { $('ivSheet').hidden = true; });
+$('ivOk').addEventListener('click', () => {
+  const v = parseInt($('ivCustom').value, 10);
+  if (!(v >= 1 && v <= 299)) { $('ivErr').textContent = 'Kies een aantal seconden van 1 tot 299.'; return; }
+  $('ivSheet').hidden = true; setSpan(v);
+});
+$('mode').addEventListener('click', () => { S.line = !S.line; save(); syncUi(); applyType(); });
+$('sym').addEventListener('click', () => setTab('listView'));
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTab(b.dataset.tab); });
+$('live').addEventListener('click', () => chart.timeScale().scrollToRealTime());
+$('list').addEventListener('click', e => {
+  const d = e.target.closest('[data-del]');
+  if (d) {
+    const c = d.dataset.del;
+    MYCOINS = MYCOINS.filter(m => m[0] !== c); localStorage.setItem('kps-coins', JSON.stringify(MYCOINS)); rebuildCoins();
+    if (S.coin === c) { S.coin = 'BTC'; save(); load(); }
+    renderList(); listConnect(); return;
+  }
+  const b = e.target.closest('.row'); if (!b) return;
+  S.coin = b.dataset.c; save(); setTool(null); setTab('chartView'); load();
+});
+const findMsg = t => { $('findMsg').textContent = t; $('findMsg').hidden = !t; };
+$('find').addEventListener('submit', async e => {
+  e.preventDefault();
+  let c = $('findIn').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (c.endsWith(S.quote) && c.length > S.quote.length) c = c.slice(0, -S.quote.length);
+  if (!c) return;
+  if (COINS.some(x => x[0] === c)) { findMsg(`${c} staat al in je lijst.`); return; }
+  findMsg('Zoeken…');
+  let ok = null;
+  for (const base of REST) {
+    try {
+      const r = await fetch(`${base}/api/v3/exchangeInfo?symbol=${c}${S.quote}`);
+      const j = await r.json();
+      ok = !!(j.symbols && j.symbols.length && j.symbols[0].status === 'TRADING'); break;
+    } catch (err) {}
+  }
+  if (ok === null) { findMsg('Geen verbinding met Binance. Probeer het later nog eens.'); return; }
+  if (!ok) { findMsg(`${c}${S.quote} wordt niet verhandeld op Binance.`); return; }
+  MYCOINS.push([c, c]); localStorage.setItem('kps-coins', JSON.stringify(MYCOINS)); rebuildCoins();
+  $('findIn').value = ''; findMsg(`${c}${S.quote} toegevoegd.`);
+  renderList(); listConnect();
+  const row = $('list').querySelector(`[data-c="${c}"]`); if (row) row.scrollIntoView({block: 'center'});
+});
+$('quoteSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.dataset.q === S.quote) return;
+  S.quote = b.dataset.q; save(); load(); listConnect();
+});
+$('typeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.line = b.dataset.l === '1'; save(); syncUi(); applyType(); } });
+$('volSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.vol = b.dataset.v === '1'; save(); syncUi(); applyType(); schedule(); } });
+
+syncUi();
+applyType();
+chart.applyOptions({timeScale: {secondsVisible: S.iv < 60}});
+renderAlarms();
+load();
+listConnect();
+}
+</script>
+</body>
+</html>

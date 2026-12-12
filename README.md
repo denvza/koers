@@ -1,0 +1,106 @@
+# Koers per seconde
+
+Gratis Android-app (en losse webpagina) die crypto-koersen **per seconde** laat zien, met kaarsengrafieken, indicatoren, tekentools en alarmen die ook werken als de app dicht is.
+
+- Live koersdata van de openbare marktdata van Binance (geen account of API-sleutel nodig)
+- Grafieken met [TradingView Lightweight Charts™](https://github.com/tradingview/lightweight-charts) (Apache 2.0)
+- Eén HTML-bestand voor de hele app; de Android-app is daar een dun omhulsel omheen
+
+> Dit project is niet verbonden aan TradingView of Binance. Geen beleggingsadvies.
+
+## Functies
+
+**Grafiek**
+- Kaarsen of lijn, met volume
+- Intervallen van 1 seconde tot 1 week, plus eigen intervallen (1–299 seconden)
+- Instelbare tijdlijn (5 minuten tot 1 jaar), met automatisch bijladen van oudere data
+- Aftelklok tot de huidige kaars sluit
+- Juiste decimalen per munt (ook bij PEPE en SHIB)
+- Staand en liggend; liggend met zijbalk, en een volledig-scherm-modus
+
+**Indicatoren** (live per seconde berekend)
+- Twee MA's (EMA of SMA), VWAP, Bollinger Bands, RSI, MACD
+- Alles in te stellen en los aan of uit te zetten
+
+**Tekenen**
+- Trendlijnen, horizontale en verticale lijnen, Fibonacci retracement
+- Opgeslagen per munt; ze blijven op hun plek als je het interval wisselt
+
+**Alarmen**
+- Prijsalarm (boven of onder een prijs)
+- RSI-alarm (RSI boven of onder een niveau, op een gekozen interval)
+- In de Android-app ook als de app dicht is: een achtergronddienst controleert prijzen elke 5 seconden en de RSI elke 15 seconden
+
+**Volglijst**
+- 14 bekende munten, en elke andere munt die op Binance in USDT of EUR verhandeld wordt is toe te voegen
+- USDT of EUR
+
+**Betrouwbaarheid**
+- Probeert opnieuw als er geen internet is
+- Vult gaten in de grafiek op na een onderbreking of na terugkomen uit de achtergrond
+- Valt terug op gewone HTTP-verzoeken als de live-stream geblokkeerd is
+
+## Mappen
+
+| Map | Inhoud |
+| --- | --- |
+| `web/app.html` | De hele app: HTML, CSS en JavaScript |
+| `web/vendor/` | Lightweight Charts v5.3.0 (standalone build) en de licentie daarvan |
+| `android/` | Android-omhulsel: `MainActivity` (WebView), `AlarmService` (alarmen op de achtergrond), `Notifs` (meldingen), iconen |
+| `scripts/` | Bouwscripts |
+| `tests/` | Automatische tests met een nagebootste Binance |
+
+## Bouwen
+
+**Webversie** (één bestand, werkt in elke browser):
+
+```bash
+python3 scripts/build-html.py     # → dist/koers-per-seconde.html
+```
+
+**Android-app** (zonder Gradle of Android Studio; op Debian/Ubuntu):
+
+```bash
+sudo apt-get install aapt apksigner zipalign dalvik-exchange android-sdk-platform-23 default-jdk-headless
+export KPS_KEYSTORE=/pad/naar/key.jks      # alias: koers
+export KPS_KEYSTORE_PASS=...               # wachtwoord van de keystore
+scripts/build-apk.sh                       # → dist/KoersPerSeconde.apk
+```
+
+Verhoog bij een nieuwe versie `versionCode` en `versionName` in `android/AndroidManifest.xml`.
+
+De keystore staat **niet** in deze repository. Bewaar hem goed: Android installeert een update alleen over de bestaande app als hij met dezelfde sleutel is ondertekend. Een nieuwe sleutel maken kan met:
+
+```bash
+keytool -genkeypair -keystore key.jks -alias koers -keyalg RSA -keysize 2048 -validity 10000
+```
+
+(Met een nieuwe sleutel moet de oude app eerst verwijderd worden.)
+
+Iconen opnieuw maken: `node scripts/make-icons.js android` (Playwright nodig).
+
+## Testen
+
+De tests draaien de app in Chromium via Playwright, met een realistische nagebootste Binance (`tests/mock.js`: echte prijsniveaus en decimalen per munt, live updates per seconde). Er is geen internet nodig.
+
+```bash
+npm install playwright && npx playwright install chromium   # eenmalig
+python3 scripts/build-html.py
+tests/all.sh          # alle tests, met samenvatting
+tests/java/run.sh     # controleert dat de Android-dienst precies dezelfde RSI berekent als de app
+```
+
+Wat er getest wordt:
+- Alle 14 munten in staand en liggend formaat, en BTC/XRP/PEPE op alle intervallen van 1s tot 1W: geen fouten, juiste decimalen, legenda niet over de prijsas, grafiek groot genoeg
+- Alle schermen in beide standen, volledig scherm, de Android-terugknop, draaien tijdens gebruik
+- Opstarten zonder internet, geblokkeerde live-stream, wegvallende verbinding
+- Kapotte opgeslagen instellingen, munten die niet bestaan
+- Heel snel wisselen van munt en interval tijdens het laden
+- Prijs- en RSI-alarmen, indicatoren, tekenen, volglijst
+
+Niet automatisch getest: de echte Android-meldingen, de achtergronddienst en volledig scherm op een telefoon.
+
+## Licenties
+
+- TradingView Lightweight Charts™: Apache License 2.0, zie `web/vendor/LICENSE-lightweight-charts.txt`. Het TradingView-logo in de grafiek blijft staan, zoals de licentie vraagt.
+- Koersdata: openbare marktdata-API van Binance; zie de gebruiksvoorwaarden van Binance.

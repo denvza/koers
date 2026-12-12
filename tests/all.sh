@@ -1,0 +1,24 @@
+#!/bin/bash
+# Runs every automated test against dist/koers-per-seconde.html (build it first with scripts/build-html.py).
+# Needs Node.js and Playwright with Chromium. Binance is replaced by a realistic mock (tests/mock.js), so no network is needed.
+cd "$(dirname "$0")"; mkdir -p shots
+pass=0; fail=0; report=""
+t() { name=$1; shift; out=$("$@" 2>&1); ok=$?
+  if [ $ok -eq 0 ] && ! echo "$out" | grep -qE "FAIL |NOT FIRED|pageerror|TimeoutError|errors: \[[^]]|errors=\[[^]]|TOTAL FAILS [1-9]|^FAILS [1-9]|^bad [1-9]"; then
+    pass=$((pass+1)); report="$report\nOK    $name"
+  else fail=$((fail+1)); report="$report\nFAIL  $name"; echo "==== $name"; echo "$out" | tail -25; fi; }
+t "matrix: 14 munten x intervallen x staand/liggend" timeout 900 node run.js
+t "schermen staand/liggend, volledig scherm, terugknop, draaien" timeout 200 node ui.js
+t "verbinding: offline, stream geblokkeerd, wegvallen" timeout 200 node robust2.js
+t "foute opgeslagen instellingen / ontbrekende munt" timeout 200 node robust.js
+t "snel wisselen munt+interval" timeout 200 node stress.js
+t "RSI-alarm op huidige munt" timeout 200 node rsi.js
+t "RSI-alarm andere munt + vergelijking met grafiek" timeout 200 node rsi2.js
+t "indicatoren aan/uit" timeout 200 node legacy/t13.js
+t "Fibonacci, legenda inklappen, munt zoeken" timeout 200 node legacy/t14.js
+t "prijsalarm + tijdlijn" timeout 200 node legacy/t6.js
+t "intervalkeuze" timeout 200 node legacy/t7.js
+t "Android-koppeling (alarmen delen)" timeout 200 node legacy/t8.js
+t "tekenen" timeout 200 node legacy/t9.js
+t "MACD/Bollinger panelen" timeout 200 node legacy/t11b.js
+echo -e "$report"; echo "GESLAAGD $pass, MISLUKT $fail"; [ $fail -eq 0 ]

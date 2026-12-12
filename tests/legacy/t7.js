@@ -1,0 +1,25 @@
+const KPS_URL = process.env.KPS_URL || require('url').pathToFileURL(require('path').resolve(__dirname, '../../dist/koers-per-seconde.html')).href;
+const {chromium}=require('playwright');
+(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1000,height:450},deviceScaleFactor:2});
+const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
+await p.addInitScript(()=>{
+  localStorage.setItem('kps',JSON.stringify({coin:'BTC',quote:'USDT',iv:15,range:900,tab:'chartView'}));
+  window.__urls=[];
+  const now=Math.floor(Date.now()/1000)*1000; let price=97000;
+  const sec={'1s':1,'1m':60,'3m':180,'5m':300,'15m':900,'30m':1800,'1h':3600,'2h':7200,'4h':14400,'12h':43200,'1d':86400,'1w':604800};
+  const mk=(end,iv)=>{const ms=sec[iv]*1000;end=Math.floor(end/ms)*ms;const out=[];let pr=price;for(let i=999;i>=0;i--){const t=end-i*ms;const o=pr;pr+=(Math.random()-.5)*8*Math.sqrt(sec[iv]);const c=pr;out.push([t,o+'',Math.max(o,c)+Math.random()*3*Math.sqrt(sec[iv])+'',Math.min(o,c)-Math.random()*3*Math.sqrt(sec[iv])+'',c+'',(Math.random()*sec[iv]).toFixed(2),t+ms-1,'0',5,'0','0','0'])}return out};
+  window.fetch=async(u)=>{ window.__urls.push(u); if(u.includes('exchangeInfo')) return {json:async()=>({symbols:[{filters:[{filterType:'PRICE_FILTER',tickSize:'0.01'}]}]})};
+    const iv=/interval=(\w+)/.exec(u)[1]; const m=/endTime=(\d+)/.exec(u);return {json:async()=>mk(m?+m[1]:now,iv)}};
+  window.WebSocket=class{constructor(url){this.url=url;setTimeout(()=>this.onopen&&this.onopen(),50)}close(){}};
+});
+await p.goto(KPS_URL);await p.waitForTimeout(1200);
+await p.click('#ivBtn');await p.waitForTimeout(200);await p.screenshot({path:'iv-sheet.png'});
+await p.click('#ivGrid button[data-s="3600"]');await p.waitForTimeout(1500);
+await p.screenshot({path:'iv-1h.png'});
+console.log('last url',await p.evaluate(()=>window.__urls.slice(-1)[0]));
+await p.click('#ivBtn');await p.fill('#ivCustom','90');await p.click('#ivOk');await p.waitForTimeout(1500);
+await p.screenshot({path:'iv-90s.png'});
+console.log('legend',await p.textContent('#legend .t'));
+await p.click('#ivBtn');await p.click('#ivGrid button[data-s="86400"]');await p.waitForTimeout(1500);
+await p.screenshot({path:'iv-1d.png'});
+console.log('errors:',errs);await b.close()})();

@@ -1,0 +1,13 @@
+dist/
+build/
+node_modules/
+*.apk
+*.jks
+*.keystore
+android/src/**/R.java
+tests/shots/
+tests/*.png
+tests/legacy/*.png
+tests/java/cls/
+tests/java/json.jar
+tests/java/*.out

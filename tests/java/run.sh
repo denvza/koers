@@ -1,0 +1,12 @@
+#!/bin/bash
+# Checks that the Android background service computes exactly the same RSI as the app (needs javac, node, curl).
+set -e; cd "$(dirname "$0")"
+AJ=${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}
+[ -f json.jar ] || curl -sSfL -o json.jar https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
+rm -rf cls; javac -source 8 -target 8 -nowarn -cp json.jar:$AJ -d cls ../../android/src/nl/koers/seconde/*.java T.java 2>/dev/null
+export FIXED_NOW=$(date +%s000)
+node server.js > /dev/null & SRV=$!; sleep 1
+java -cp cls:json.jar:$AJ nl.koers.seconde.T | grep -v unknown | sed 's/ java=/ = /' | sort > java.out
+node cmp.js | sed 's/ js  =/ =/' | sort > js.out
+kill $SRV
+if diff java.out js.out; then echo "RSI Android == app: OK"; cat java.out; else echo "VERSCHIL"; exit 1; fi
