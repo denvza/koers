@@ -206,13 +206,14 @@ body.fs #top,body.fs #tabs,body.fs #rngbar{display:none}
     <div id="rngbar"><div id="rng" aria-label="Tijdlijn"></div><button id="fsBtn" aria-label="Volledig scherm"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 6V2h4M12 2h4v4M16 12v4h-4M6 16H2v-4"/></svg></button></div>
   </section>
   <section id="listView" hidden>
-    <form id="find" autocomplete="off"><input id="findIn" placeholder="Munt toevoegen, bijv. SUI of WIF" aria-label="Munt zoeken" maxlength="12" enterkeyhint="go"><button type="submit">Toevoegen</button></form>
+    <form id="find" autocomplete="off"><input id="findIn" placeholder="Munt of paar, bijv. SUI of XRP/EUR" aria-label="Munt of paar zoeken" maxlength="20" enterkeyhint="go"><button type="submit">Toevoegen</button></form>
     <div id="findMsg" hidden></div>
     <div class="lh"><span>Symbool</span><span>Laatste</span><span>Wijz% 24u</span></div>
     <div id="list"></div>
   </section>
   <section id="menuView" hidden>
     <h2>Valuta</h2>
+    <p>Voor de standaardlijst. Een los paar zoals XRP/EUR of ETH/BTC voeg je toe in de volglijst.</p>
     <div class="seg" id="quoteSeg"><button data-q="USDT">USDT</button><button data-q="EUR">EUR</button></div>
     <h2>Grafiektype</h2>
     <div class="seg" id="typeSeg"><button data-l="0">Kaarsen</button><button data-l="1">Lijn</button></div>
@@ -330,10 +331,13 @@ let MYCOINS = [];
 try { MYCOINS = JSON.parse(localStorage.getItem('kps-coins') || '[]'); } catch (e) {}
 if (!Array.isArray(MYCOINS)) MYCOINS = [];
 const BASECOINS = COINS.slice();
-const rebuildCoins = () => { COINS = BASECOINS.concat(MYCOINS.filter(c => !BASECOINS.some(b => b[0] === c[0]))); };
+// a watchlist entry is [coin, name] (follows the list currency) or [coin, name, quote] (a fixed pair such as XRP/EUR)
+const rebuildCoins = () => { COINS = BASECOINS.concat(MYCOINS.filter(c => c[2] || !BASECOINS.some(b => b[0] === c[0]))); };
 rebuildCoins();
 if (!COINS.some(c => c[0] === S.coin)) S.coin = 'BTC';
-if (S.quote !== 'USDT' && S.quote !== 'EUR') S.quote = 'USDT';
+const QUOTES = ['FDUSD', 'USDT', 'USDC', 'EUR', 'TRY', 'BRL', 'JPY', 'BTC', 'ETH', 'BNB'];
+if (!QUOTES.includes(S.quote)) S.quote = 'USDT';
+if (S.lq !== 'USDT' && S.lq !== 'EUR') S.lq = S.quote === 'EUR' ? 'EUR' : 'USDT';
 if (!ivOk(S.iv)) S.iv = 1;
 S.ind = Object.assign({}, IND_DEF, S.ind || {});
 for (const k in IND_DEF) S.ind[k] = Object.assign({}, IND_DEF[k], S.ind[k] || {});
@@ -381,7 +385,7 @@ function syncUi() {
   renderIvBar();
   $('mode').innerHTML = S.line ? ICON_L : ICON_C;
   $('symName').textContent = sym();
-  for (const b of $('quoteSeg').children) b.classList.toggle('on', b.dataset.q === S.quote);
+  for (const b of $('quoteSeg').children) b.classList.toggle('on', b.dataset.q === S.lq);
   for (const b of $('typeSeg').children) b.classList.toggle('on', +b.dataset.l === +S.line);
   for (const b of $('volSeg').children) b.classList.toggle('on', +b.dataset.v === +S.vol);
   for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.tab === S.tab);
@@ -699,17 +703,26 @@ function pushLive() {
 
 // ---------- watchlist ----------
 let lws = null, lgen = 0, lretry = 0;
+function listItems() {
+  const seen = new Set(), out = [];
+  for (const m of COINS) {
+    const q = m[2] || S.lq, s = m[0] + q;
+    if (seen.has(s)) { if (MYCOINS.includes(m)) out.find(x => x.s === s).mine = true; continue; }
+    seen.add(s); out.push({c: m[0], n: m[1], q, s, mine: MYCOINS.includes(m)});
+  }
+  return out;
+}
 function renderList() {
-  $('list').innerHTML = COINS.map(([c, n]) => {
-    const s = c + S.quote, tk = tick[s];
+  $('list').innerHTML = listItems().map(({c, n, q, s, mine}) => {
+    const tk = tick[s];
     const p = tk ? (tk.c - tk.o) / tk.o * 100 : null;
-    return `<button class="row${c === S.coin ? ' cur' : ''}" data-c="${c}"><span><b>${s}</b><small>${n}${MYCOINS.some(m => m[0] === c) ? ` <span class="del" data-del="${c}" role="button" aria-label="${c} verwijderen">verwijder</span>` : ''}</small></span><span class="p" id="p-${s}">${tk ? fmt(tk.c) : '–'}</span><span><span class="chip ${p == null ? 'nil' : p >= 0 ? 'up' : 'down'}" id="c-${s}">${p == null ? '–' : pctS(p)}</span></span></button>`;
+    return `<button class="row${c === S.coin && q === S.quote ? ' cur' : ''}" data-c="${c}" data-q="${q}"><span><b>${s}</b><small>${n}${mine ? ` <span class="del" data-del="${s}" role="button" aria-label="${c}/${q} verwijderen">verwijder</span>` : ''}</small></span><span class="p" id="p-${s}">${tk ? fmt(tk.c) : '–'}</span><span><span class="chip ${p == null ? 'nil' : p >= 0 ? 'up' : 'down'}" id="c-${s}">${p == null ? '–' : pctS(p)}</span></span></button>`;
   }).join('');
 }
 function listConnect() {
   const g = ++lgen;
   if (lws) { lws.onclose = null; lws.close(); }
-  const set = new Set(COINS.map(([c]) => c + S.quote));
+  const set = new Set(listItems().map(x => x.s)); set.add(sym());
   for (const a of alarms) if (!a.fired) set.add(a.s);
   const streams = [...set].map(x => x.toLowerCase() + '@miniTicker').join('/');
   const s = new WebSocket(`${WSS[wsIdx % WSS.length]}/stream?streams=${streams}`);
@@ -1785,40 +1798,59 @@ $('live').addEventListener('click', () => chart.timeScale().scrollToRealTime());
 $('list').addEventListener('click', e => {
   const d = e.target.closest('[data-del]');
   if (d) {
-    const c = d.dataset.del;
-    MYCOINS = MYCOINS.filter(m => m[0] !== c); localStorage.setItem('kps-coins', JSON.stringify(MYCOINS)); rebuildCoins();
-    if (S.coin === c) { S.coin = 'BTC'; save(); load(); }
+    const del = d.dataset.del, gone = MYCOINS.filter(m => m[0] + (m[2] || S.lq) === del);
+    MYCOINS = MYCOINS.filter(m => !gone.includes(m)); localStorage.setItem('kps-coins', JSON.stringify(MYCOINS)); rebuildCoins();
+    if (sym() === del) { if (!COINS.some(m => m[0] === S.coin)) S.coin = 'BTC'; S.quote = S.lq; save(); load(); }
     renderList(); listConnect(); return;
   }
   const b = e.target.closest('.row'); if (!b) return;
-  S.coin = b.dataset.c; save(); setTool(null); setTab('chartView'); load();
+  S.coin = b.dataset.c; S.quote = b.dataset.q || S.lq; save(); setTool(null); setTab('chartView'); load();
 });
 const findMsg = t => { $('findMsg').textContent = t; $('findMsg').hidden = !t; };
 $('find').addEventListener('submit', async e => {
   e.preventDefault();
-  let c = $('findIn').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (c.endsWith(S.quote) && c.length > S.quote.length) c = c.slice(0, -S.quote.length);
-  if (!c) return;
-  if (COINS.some(x => x[0] === c)) { findMsg(`${c} staat al in je lijst.`); return; }
-  findMsg('Zoeken…');
-  let ok = null;
-  for (const base of REST) {
-    try {
-      const r = await fetch(`${base}/api/v3/exchangeInfo?symbol=${c}${S.quote}`);
-      const j = await r.json();
-      ok = !!(j.symbols && j.symbols.length && j.symbols[0].status === 'TRADING'); break;
-    } catch (err) {}
+  const parts = $('findIn').value.trim().toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+  if (!parts.length) return;
+  // what can be meant: "XRP/EUR" or "XRP EUR" (pair), "XRPEUR" (pair glued together), "SUI" (coin in the list currency)
+  const tries = [];
+  if (parts.length >= 2 && !QUOTES.includes(parts[1])) { findMsg(`${parts[1]} als valuta kan niet. Kies uit: ${QUOTES.join(', ')}.`); return; }
+  if (parts.length >= 2) tries.push([parts[0], parts[1]]);
+  else {
+    const w = parts.join(''), q = QUOTES.find(q => w.endsWith(q) && w.length > q.length + 1);
+    if (q) tries.push([w.slice(0, -q.length), q]);
+    tries.push([w, null]);
   }
-  if (ok === null) { findMsg('Geen verbinding met Binance. Probeer het later nog eens.'); return; }
-  if (!ok) { findMsg(`${c}${S.quote} wordt niet verhandeld op Binance.`); return; }
-  MYCOINS.push([c, c]); localStorage.setItem('kps-coins', JSON.stringify(MYCOINS)); rebuildCoins();
-  $('findIn').value = ''; findMsg(`${c}${S.quote} toegevoegd.`);
+  const has = (c, q) => listItems().some(x => x.c === c && x.q === (q || S.lq));
+  const known = tries.find(([c, q]) => has(c, q));
+  if (known) { findMsg(`${known[0]}/${known[1] || S.lq} staat al in je lijst.`); return; }
+  findMsg('Zoeken…');
+  let hit = null, net = false;
+  for (const [c, q] of tries) {
+    let ok = null;
+    for (const base of REST) {
+      try {
+        const r = await fetch(`${base}/api/v3/exchangeInfo?symbol=${c}${q || S.lq}`);
+        const j = await r.json();
+        ok = !!(j.symbols && j.symbols.length && j.symbols[0].status === 'TRADING'); break;
+      } catch (err) {}
+    }
+    if (ok === null) net = true;
+    if (ok) { hit = [c, q]; break; }
+  }
+  if (!hit) {
+    const [c, q] = tries[0];
+    findMsg(net ? 'Geen verbinding met Binance. Probeer het later nog eens.' : `${c}${q ? '/' + q : ''} wordt niet verhandeld op Binance.` + (q ? '' : ` Een paar toevoegen kan zo: ${c}/EUR.`));
+    return;
+  }
+  const [c, q] = hit, name = (BASECOINS.find(b => b[0] === c) || MYCOINS.find(m => m[0] === c) || [c, c])[1];
+  MYCOINS.push(q && q !== S.lq ? [c, name, q] : [c, name]); localStorage.setItem('kps-coins', JSON.stringify(MYCOINS)); rebuildCoins();
+  $('findIn').value = ''; findMsg(`${c}/${q || S.lq} toegevoegd.`);
   renderList(); listConnect();
-  const row = $('list').querySelector(`[data-c="${c}"]`); if (row) row.scrollIntoView({block: 'center'});
+  const row = $('list').querySelector(`[data-c="${c}"][data-q="${q || S.lq}"]`); if (row) row.scrollIntoView({block: 'center'});
 });
 $('quoteSeg').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.dataset.q === S.quote) return;
-  S.quote = b.dataset.q; save(); load(); listConnect();
+  S.lq = S.quote = b.dataset.q; save(); load(); renderList(); listConnect();
 });
 $('typeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.line = b.dataset.l === '1'; save(); syncUi(); applyType(); } });
 $('volSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.vol = b.dataset.v === '1'; save(); syncUi(); applyType(); schedule(); } });

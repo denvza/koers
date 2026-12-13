@@ -23,4 +23,5 @@ t "tekenen" timeout 200 node legacy/t9.js
 t "MACD/Bollinger panelen" timeout 200 node legacy/t11b.js
 t "Long/Short-signalen, trendlint, tijdframe-tabel, signaal-alarm" timeout 300 node sig.js
 t "Long/Short-paneel: trend/RSI, positionering, bias, long- en short-idee ($ en €)" timeout 400 node ls.js
+t "losse paren in de volglijst (XRP/EUR, XRP/BTC, SOL/USDC)" timeout 200 node pairs.js
 echo -e "$report"; echo "GESLAAGD $pass, MISLUKT $fail"; [ $fail -eq 0 ]

@@ -7,9 +7,11 @@ module.exports = function mockInit(opts) {
   window.__drop = () => { for (const k of window.__socks) if (k.readyState === 1) { k.close(); k.onclose && k.onclose({}); } };
   const hash = n => { let x = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };
   function parse(sym) {
-    const q = sym.endsWith('USDT') ? 'USDT' : sym.endsWith('EUR') ? 'EUR' : null; if (!q) return null;
-    const c = sym.slice(0, -q.length), sp = SPEC[c]; if (!sp) return null;
+    // quotes: USDT, EUR (x0.95), USDC (x1) and BTC (priced in bitcoin); BTCBTC does not exist
+    const q = ['USDT', 'USDC', 'EUR', 'BTC'].find(q => sym.endsWith(q) && sym.length > q.length); if (!q) return null;
+    const c = sym.slice(0, -q.length), sp = SPEC[c]; if (!sp || (q === 'BTC' && c === 'BTC')) return null;
     if (fail.missing && fail.missing.includes(sym)) return null;
+    if (q === 'BTC') return {base: sp[0] / 97000, tick: 1e-8, seed: c.length * 7 + c.charCodeAt(0)};
     return {base: sp[0] * (q === 'EUR' ? 0.95 : 1), tick: sp[1], seed: c.length * 7 + c.charCodeAt(0)};
   }
   function px(info, s) { // s = unix seconds

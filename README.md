@@ -45,7 +45,7 @@ Gratis Android-app (en losse webpagina) die crypto-koersen **per seconde** laat 
 
 **Volglijst**
 - 14 bekende munten, en elke andere munt die op Binance in USDT of EUR verhandeld wordt is toe te voegen
-- USDT of EUR
+- Standaardlijst in USDT of EUR, plus losse paren zoals XRP/EUR, XRP/BTC of SOL/USDC (typ `XRP/EUR`, `XRP EUR` of `XRPEUR`). Valuta's: USDT, USDC, FDUSD, EUR, TRY, BRL, JPY, BTC, ETH, BNB
 
 **Betrouwbaarheid**
 - Probeert opnieuw als er geen internet is
@@ -109,6 +109,7 @@ Wat er getest wordt:
 - Kapotte opgeslagen instellingen, munten die niet bestaan
 - Heel snel wisselen van munt en interval tijdens het laden
 - Prijs-, RSI- en signaal-alarmen, Long/Short-signalen, trendlint, tijdframe-tabel, indicatoren, tekenen, volglijst
+- Losse paren toevoegen, openen, verwijderen en bewaren, ook na wisselen van valuta
 - Long/Short-paneel met 8 munten en situaties (ook PEPE/SHIB met 1000-contract, munt zonder futures, Binance Futures of beide servers geblokkeerd, offline, via de Android-koppeling) en smalle schermen tot 320 px
 - De Android-dienst berekent RSI en signalen precies hetzelfde als de app (`tests/java/run.sh`)
 

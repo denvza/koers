@@ -29,6 +29,6 @@ console.log('msg1:',await p.textContent('#findMsg'));
 await p.fill('#findIn','sui');await p.press('#findIn','Enter');await p.waitForTimeout(300);
 console.log('msg2:',await p.textContent('#findMsg'), 'ws has sui:', await p.evaluate(()=>lastWs.includes('suiusdt')));
 await p.screenshot({path:'f-list.png'});
-await p.tap('[data-del="SUI"]');await p.waitForTimeout(200);
+await p.tap('[data-del="SUIUSDT"]');await p.waitForTimeout(200);
 console.log('after del rows:',await p.locator('.row').count(), await p.evaluate(()=>localStorage.getItem('kps-coins')));
 console.log(errs);await b.close()})();
