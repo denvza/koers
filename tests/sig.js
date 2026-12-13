@@ -6,7 +6,9 @@ const {chromium} = require('playwright'); const mockInit = require('./mock.js');
     const ctx = await b.newContext({viewport: vp, isMobile: vp.width < 900, hasTouch: true});
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type()==='error') errs.push(m.text()); });
     await p.addInitScript(`(${mockInit})();localStorage.setItem('kps', JSON.stringify({coin:'${coin}',quote:'USDT',iv:${iv},range:${iv*150},tab:'chartView'}))`);
-    await p.goto(KPS_URL); await p.waitForTimeout(3500);
+    // same origin as the Android app; headless Chromium sometimes loses localStorage of file:// pages on reload
+    await ctx.route('https://koers.app/**', r => r.fulfill({path: require('url').fileURLToPath(KPS_URL), contentType: 'text/html'}));
+    await p.goto('https://koers.app/'); await p.waitForTimeout(3500);
     const st = await p.evaluate(() => ({leg: document.getElementById('legend').innerText, mtf: document.getElementById('mtf').hidden ? null : document.getElementById('mtf').innerText,
       sig: sigScanTest(__agg(), 10, 3), n: __agg().length}));
     const tag = `${coin} ${iv}s ${vp.width}x${vp.height}`;

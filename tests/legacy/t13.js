@@ -10,7 +10,10 @@ await p.addInitScript(()=>{
     const m=/endTime=(\d+)/.exec(u);return {json:async()=>mk(m?+m[1]:now)}};
   window.WebSocket=class{constructor(url){setTimeout(()=>this.onopen&&this.onopen(),50)}close(){}};
 });
-await p.goto(KPS_URL);await p.waitForTimeout(2000);
+// serve the page from the same origin as the Android app (https://koers.app/); headless Chromium sometimes loses localStorage of file:// pages on reload
+const FILE = require('url').fileURLToPath(KPS_URL);
+await p.route('https://koers.app/**', r => r.fulfill({path: FILE, contentType: 'text/html'}));
+await p.goto('https://koers.app/');await p.waitForTimeout(2000);
 await p.tap('#legend .ind');await p.waitForTimeout(200);
 console.log('sheet via legend open:',!(await p.evaluate(()=>document.getElementById('indSheet').hidden)));
 await p.screenshot({path:'n-sheet.png'});

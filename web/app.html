@@ -20,6 +20,9 @@ svg{display:block}
 .sep{width:1px;height:22px;background:var(--line);margin:0 4px;flex:none}
 #ivs{display:flex;overflow-x:auto;scrollbar-width:none;flex:1}
 #ivs::-webkit-scrollbar{display:none}
+#sym{flex:none}#ivs{min-width:58px}
+@media (max-width:480px){#sym{flex-direction:column;align-items:flex-start;justify-content:center;gap:0;line-height:1.2;padding:0 6px}#sym small{font-size:11px}#top .tb{min-width:36px;padding:0 6px}#top .sep{margin:0 2px}}
+@media (max-width:350px){#top{gap:0;padding:0 2px}#top .tb{min-width:32px;padding:0 3px}#ivs{min-width:46px}#sym{padding:0 4px}}
 .tb{height:40px;min-width:40px;padding:0 9px;border-radius:6px;color:var(--ink);font-size:14px;flex:none;display:grid;place-items:center}
 .tb.on{color:var(--blue);font-weight:600}
 main{flex:1;position:relative;display:flex;flex-direction:column}
@@ -103,6 +106,20 @@ h2{font-size:12px;color:var(--mute);font-weight:500;margin:18px 0 8px}
 .ir input[type=checkbox]:checked{background:var(--blue)}.ir input[type=checkbox]:checked::after{left:21px}
 .ir input:focus-visible,.ir select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 #bell{position:relative}
+#lsBtn b{font-size:13px;letter-spacing:-.3px}
+#lsBody{font-variant-numeric:tabular-nums}
+#lsBody h4{margin:14px 0 4px;font-size:13px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+#lsBody table{width:100%;border-collapse:collapse}
+#lsBody td{padding:5px 2px;border-bottom:1px solid var(--line)}
+#lsBody td.r{text-align:right}
+#lsBody .bias{display:flex;align-items:center;gap:10px;margin-top:6px;font-size:22px;font-weight:700}
+#lsBody .why{color:var(--mute);font-size:12px;margin-top:4px;line-height:1.5}
+#lsBody .idea{border-radius:8px;padding:10px 12px;margin-top:8px;line-height:1.55}
+#lsBody .idea.l{background:rgba(0,200,83,.1);border-left:3px solid #00c853}
+#lsBody .idea.s{background:rgba(255,23,68,.1);border-left:3px solid #ff1744}
+#lsBody .idea b{font-size:15px}
+#lsBody .eur{color:var(--mute)}
+#lsBody .note{color:var(--mute);font-size:12px;margin-top:12px;line-height:1.45}
 #bell b{position:absolute;top:5px;right:3px;min-width:15px;height:15px;padding:0 3px;border-radius:8px;background:#f7a600;color:#131722;font-size:10px;line-height:15px;text-align:center}
 #bell b[hidden]{display:none}
 #rng{display:flex;gap:2px;padding:2px 6px;border-top:1px solid var(--line);flex:none;overflow-x:auto;scrollbar-width:none}
@@ -162,6 +179,7 @@ body.fs #top,body.fs #tabs,body.fs #rngbar{display:none}
   <span class="sep"></span>
   <button class="tb" id="fx" aria-label="Indicatoren"><i>fx</i></button>
   <button class="tb" id="pen" aria-label="Tekenen"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 3.5l3 3L7 16H4v-3z"/><path d="M11.5 5.5l3 3"/></svg></button>
+  <button class="tb" id="lsBtn" aria-label="Long/Short-analyse"><b>L/S</b></button>
   <button class="tb" id="bell" aria-label="Alarm"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M10 2.5a5 5 0 0 0-5 5v3.2L3.5 14h13L15 10.7V7.5a5 5 0 0 0-5-5zM8 16.5a2 2 0 0 0 4 0"/></svg><b id="bellN" hidden></b></button>
   <button class="tb" id="mode" aria-label="Grafiektype wisselen"></button>
 </header>
@@ -263,6 +281,12 @@ body.fs #top,body.fs #tabs,body.fs #rngbar{display:none}
   <p style="color:var(--mute);font-size:13px;margin:10px 0 0">De lengte is het aantal kaarsen. EMA 9 op 15s-kaarsen kijkt dus naar de laatste ruim 2 minuten. Bollinger: lengte en breedte (standaardafwijkingen). MACD: snel, traag, signaal.</p>
   <div class="seg" style="margin-top:12px"><button id="indAllOn">Alles aan</button><button id="indAllOff">Alles uit</button></div>
   <button class="ghost" id="indClose">Sluiten</button>
+</div></div>
+<div id="lsSheet" class="sheet" hidden><div class="panel" role="dialog" aria-label="Long/Short-analyse">
+  <h3 id="lsTitle">Long/Short</h3>
+  <div class="now" id="lsTime">Laden…</div>
+  <div id="lsBody"></div>
+  <div class="seg" style="margin-top:12px"><button id="lsRefresh">Vernieuwen</button><button id="lsClose">Sluiten</button></div>
 </div></div>
 <div id="ivSheet" class="sheet" hidden><div class="panel" role="dialog" aria-label="Interval">
   <h3>Interval</h3>
@@ -1147,7 +1171,7 @@ for (const id of ['fsBtn', 'fsX']) $(id).addEventListener('pointerdown', e => e.
 $('fsX').addEventListener('click', () => setFs(false));
 // Android back button: close what is open before leaving the app
 window.koersBack = () => {
-  for (const id of ['ivSheet', 'indSheet', 'sheet']) if (!$(id).hidden) { $(id).hidden = true; return true; }
+  for (const id of ['lsSheet', 'ivSheet', 'indSheet', 'sheet']) if (!$(id).hidden) { $(id).hidden = true; return true; }
   if (!$('toast').hidden) { $('toast').hidden = true; return true; }
   if (tool) { setTool(null); return true; }
   if (!$('dtools').hidden) { $('pen').click(); return true; }
@@ -1427,6 +1451,146 @@ function mtfLegend() {
 $('mtf').addEventListener('click', () => { S.mtfOpen = false; save(); mtfRender(); schedule(); });
 setInterval(mtfLoad, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) mtfLoad(); });
+
+// ---------- Long/Short analysis: trend + RSI per timeframe, futures positioning, bias and trade ideas ----------
+// Futures data comes from other servers than the chart. In the Android app it is fetched natively (no browser CORS limits).
+const ngWait = {}; let ngId = 0;
+window.__ng = (id, status, body) => { const f = ngWait[id]; if (f) { delete ngWait[id]; f([status, body]); } };
+async function jget(url) {
+  if (NA && typeof NA.httpGet === 'function') {
+    const [st, body] = await new Promise(res => {
+      const id = 'g' + (++ngId); ngWait[id] = res;
+      try { NA.httpGet(id, url); } catch (e) { delete ngWait[id]; res([0, null]); }
+      setTimeout(() => { if (ngWait[id]) { delete ngWait[id]; res([0, null]); } }, 15000);
+    });
+    if (!st) throw new Error('net');
+    if (st !== 200) throw new Error('http ' + st);
+    return JSON.parse(body);
+  }
+  const r = await fetch(url); if (!r.ok) throw new Error('http ' + r.status); return r.json();
+}
+const FAPI = 'https://fapi.binance.com', BYBIT = 'https://api.bybit.com';
+// a coin's perpetual contract can be named BTCUSDT, 1000PEPEUSDT or SHIB1000USDT
+const futNames = b => [b + 'USDT', '1000' + b + 'USDT', b + '1000USDT'];
+async function posBinance(b) {
+  for (const f of futNames(b)) {
+    let pi; try { pi = await jget(`${FAPI}/fapi/v1/premiumIndex?symbol=${f}`); } catch (e) { if (e.message === 'net' || /fetch/i.test(e.message)) throw e; continue; }
+    if (!pi || pi.lastFundingRate == null) continue;
+    const [ls, oi] = await Promise.all([
+      jget(`${FAPI}/futures/data/globalLongShortAccountRatio?symbol=${f}&period=1h&limit=1`).catch(() => null),
+      jget(`${FAPI}/futures/data/openInterestHist?symbol=${f}&period=1h&limit=25`).catch(() => null)]);
+    const l = Array.isArray(ls) && ls.length ? ls[ls.length - 1] : null;
+    const o = Array.isArray(oi) && oi.length > 1 ? oi.map(x => +x.sumOpenInterest) : null; // oldest first
+    return {src: 'Binance Futures', fut: f, funding: +pi.lastFundingRate, next: +pi.nextFundingTime || 0,
+      ratio: l ? +l.longShortRatio : null, longPct: l ? +l.longAccount * 100 : null, oi: o};
+  }
+  return null;
+}
+async function posBybit(b) {
+  for (const f of futNames(b)) {
+    const t = await jget(`${BYBIT}/v5/market/tickers?category=linear&symbol=${f}`);
+    const tk = t && t.retCode === 0 && t.result && t.result.list && t.result.list[0];
+    if (!tk || tk.fundingRate == null || tk.fundingRate === '') continue;
+    const [ls, oi] = await Promise.all([
+      jget(`${BYBIT}/v5/market/account-ratio?category=linear&symbol=${f}&period=1h&limit=1`).catch(() => null),
+      jget(`${BYBIT}/v5/market/open-interest?category=linear&symbol=${f}&intervalTime=1h&limit=25`).catch(() => null)]);
+    const l = ls && ls.result && ls.result.list && ls.result.list[0];
+    const ol = oi && oi.result && oi.result.list;
+    return {src: 'Bybit', fut: f, funding: +tk.fundingRate, next: +tk.nextFundingTime || 0,
+      ratio: l && +l.sellRatio > 0 ? +l.buyRatio / +l.sellRatio : null, longPct: l ? +l.buyRatio * 100 : null,
+      oi: ol && ol.length > 1 ? ol.map(x => +x.openInterest).reverse() : null}; // Bybit lists newest first
+  }
+  return null;
+}
+async function positioning(b) {
+  for (const f of [posBinance, posBybit]) { try { const r = await f(b); if (r) return r; } catch (e) {} }
+  return null;
+}
+// trend (EMA 20/50) and RSI 14 of a set of candles
+function tfState(k) {
+  if (!k || k.length < 55) return {trend: null, rsi: null};
+  const e20 = ema(k, 20), e50 = ema(k, 50), c = k[k.length - 1].c, a = e20[e20.length - 1].value, b = e50[e50.length - 1].value, r = rsiCalc(k, 14);
+  return {trend: a > b && c > b ? 1 : a < b && c < b ? -1 : 0, rsi: r.length ? r[r.length - 1].value : null};
+}
+async function eurPerUsd() {
+  for (const base of REST) {
+    try { const j = await (await fetch(`${base}/api/v3/ticker/price?symbol=EURUSDT`)).json(); if (+j.price > 0) return 1 / +j.price; } catch (e) {}
+  }
+  return null;
+}
+// pure analysis, also used by the tests: k1h oldest first, closed + current candle
+function lsAnalyse(tf, k1h, pos) {
+  const why = []; let sc = 0;
+  for (const [lab, t] of tf) if (t.trend) { sc += t.trend; why.push(`${lab} ${t.trend > 0 ? 'bullish' : 'bearish'}`); }
+  const r4 = tf[1][1].rsi;
+  if (r4 != null && r4 >= 70) { sc -= 0.5; why.push('RSI 4h overkocht'); }
+  if (r4 != null && r4 <= 30) { sc += 0.5; why.push('RSI 4h oversold'); }
+  const n = k1h.length, cur = k1h[n - 1].c, prev = n > 24 ? k1h[n - 25].c : k1h[0].c, pch = (cur - prev) / prev * 100;
+  let oiCh = null;
+  if (pos) {
+    if (pos.oi) { const o = pos.oi; oiCh = (o[o.length - 1] - o[0]) / o[0] * 100; }
+    if (oiCh != null && oiCh > 2) { const d = pch > 0 ? 0.5 : pch < 0 ? -0.5 : 0; sc += d; if (d) why.push(`open interest stijgt met ${pch > 0 ? 'stijgende' : 'dalende'} prijs`); }
+    if (pos.funding > 0.0005) { sc -= 0.5; why.push('hoge funding (veel longs)'); }
+    if (pos.funding < -0.0003) { sc += 0.5; why.push('negatieve funding (veel shorts)'); }
+    if (pos.ratio != null && pos.ratio > 2.5) { sc -= 0.5; why.push('veel meer longs dan shorts'); }
+    if (pos.ratio != null && pos.ratio < 0.8) { sc += 0.5; why.push('meer shorts dan longs'); }
+  }
+  const bias = sc >= 1.5 ? 1 : sc <= -1.5 ? -1 : 0;
+  // levels: the last 24 closed 1h candles; the stop sits 1.5 x ATR(14, 1h) on the other side
+  const closed = k1h.slice(Math.max(0, n - 25), n - 1);
+  const hi = Math.max(...closed.map(b => b.h)), lo = Math.min(...closed.map(b => b.l)), at = atrArr(k1h, 14)[n - 1] || (hi - lo) / 4;
+  const long = {lvl: hi, stop: hi - 1.5 * at, hit: cur > hi}, short = {lvl: lo, stop: lo + 1.5 * at, hit: cur < lo};
+  return {score: sc, bias, why, cur, pch, oiCh, long, short, atr: at};
+}
+let lsBusy = false, lsTimer = 0;
+async function lsLoad() {
+  if (lsBusy) return;
+  lsBusy = true;
+  const b = S.coin, us = b + 'USDT';
+  $('lsTitle').textContent = `Long/Short ${b}`;
+  try {
+    const [k1h, k4h, k1d, pos, eur] = await Promise.all([restOHLC(us, '1h', 120), restOHLC(us, '4h', 120), restOHLC(us, '1d', 120), positioning(b), eurPerUsd()]);
+    if (b !== S.coin) return;
+    if (!k1h || k1h.length < 30) { $('lsBody').innerHTML = `<p>Geen USDT-koersdata voor ${b}. Probeer het later opnieuw.</p>`; $('lsTime').textContent = ''; return; }
+    const tf = [['1h', tfState(k1h)], ['4h', tfState(k4h)], ['1D', tfState(k1d)]];
+    const A = lsAnalyse(tf, k1h, pos);
+    window.__ls = {A, pos, eur};
+    lsRender(b, tf, A, pos, eur);
+  } finally { lsBusy = false; }
+}
+function lsRender(b, tf, A, pos, eur) {
+  const d = Math.max(2, Math.min(10, 2 - Math.floor(Math.log10(A.cur)) + 2)), $f = v => '$' + fmt(v, d), ef = v => eur ? '€' + fmt(v * eur, d) : '€ –';
+  const both = v => `<b>${$f(v)}</b> <span class="eur">· ${ef(v)}</span>`;
+  const pct = v => (v >= 0 ? '+' : '') + fmt(v, 2) + '%';
+  const rows = tf.map(([lab, t]) => `<tr><td>${lab}</td><td class="${tCls(t.trend)}">${t.trend == null ? '–' : t.trend > 0 ? 'Bullish' : t.trend < 0 ? 'Bearish' : 'Neutral'}</td><td class="r">RSI ${t.rsi == null ? '–' : fmt(t.rsi, 1)}</td></tr>`).join('');
+  let posH;
+  if (pos) {
+    const oi = A.oiCh == null ? '–' : `${A.oiCh > 2 ? '<span class="bull">stijgt</span>' : A.oiCh < -2 ? '<span class="bear">daalt</span>' : 'gelijk'} (${pct(A.oiCh)} in 24u)`;
+    const fr = pos.funding * 100;
+    posH = `<table>
+      <tr><td>Long/short-ratio</td><td class="r">${pos.ratio == null ? '–' : `<b>${fmt(pos.ratio, 2)}</b> <span class="eur">(${fmt(pos.longPct, 0)}% long)</span>`}</td></tr>
+      <tr><td>Funding rate</td><td class="r"><b class="${fr > 0.03 ? 'bear' : fr < 0 ? 'bull' : ''}">${(fr >= 0 ? '+' : '') + fmt(fr, 4)}%</b>${pos.next ? ` <span class="eur">volgende ${hms(pos.next).slice(0, 5)}</span>` : ''}</td></tr>
+      <tr><td>Open interest</td><td class="r">${oi}</td></tr></table>
+      <div class="why">Bron: ${pos.src} (${pos.fut}), accounts op het 1u-interval.</div>`;
+  } else posH = '<div class="why">Geen futures-data beschikbaar voor deze munt (geen perpetual contract, of de server is niet bereikbaar).</div>';
+  const bias = A.bias > 0 ? '<span class="bull">LONG</span>' : A.bias < 0 ? '<span class="bear">SHORT</span>' : '<span class="neu">NEUTRAL</span>';
+  const risk = (x) => fmt(Math.abs(x.lvl - x.stop) / x.lvl * 100, 2) + '%';
+  $('lsBody').innerHTML = `
+    <h4>Trend en RSI</h4><table>${rows}</table>
+    <h4>Positionering</h4>${posH}
+    <h4>Bias</h4><div class="bias">${bias}<span class="eur" style="font-size:13px;font-weight:400">score ${(A.score > 0 ? '+' : '') + fmt(A.score, 1)}</span></div>
+    <div class="why">${A.why.length ? A.why.join(' · ') : 'geen duidelijke richting'}</div>
+    <h4>Long-idee</h4><div class="idea l">Long boven ${both(A.long.lvl)}${A.long.hit ? ' <span class="bull">(nu al erboven)</span>' : ''}<br>Stop onder ${both(A.long.stop)} <span class="eur">· risico ${risk(A.long)}</span></div>
+    <h4>Short-idee</h4><div class="idea s">Short onder ${both(A.short.lvl)}${A.short.hit ? ' <span class="bear">(nu al eronder)</span>' : ''}<br>Stop boven ${both(A.short.stop)} <span class="eur">· risico ${risk(A.short)}</span></div>
+    <div class="note">Nu ${both(A.cur)} (${pct(A.pch)} in 24u). Long/short-niveau = hoogste/laagste koers van de laatste 24 uur (1u-kaarsen); stop = 1,5 × de gemiddelde 1u-beweging (ATR) aan de andere kant. $ = USDT${eur ? `, € via EUR/USDT (1 € = $${fmt(1 / eur, 4)})` : ''}.<br><b>Geen financieel advies.</b> Dit is een rekensom op koersdata, geen voorspelling.</div>`;
+  $('lsTime').textContent = `Bijgewerkt ${hms(Date.now())} · vernieuwt elke 30 seconden`;
+}
+const lsOpen = () => { $('lsSheet').hidden = false; $('lsBody').innerHTML = ''; $('lsTime').textContent = 'Laden…'; lsLoad(); clearInterval(lsTimer); lsTimer = setInterval(() => { if ($('lsSheet').hidden) clearInterval(lsTimer); else if (!document.hidden) lsLoad(); }, 30000); };
+$('lsBtn').addEventListener('click', lsOpen);
+$('lsRefresh').addEventListener('click', lsLoad);
+$('lsClose').addEventListener('click', () => { $('lsSheet').hidden = true; });
+$('lsSheet').addEventListener('click', e => { if (e.target === $('lsSheet')) $('lsSheet').hidden = true; });
+window.lsAnalyseTest = lsAnalyse;
 
 // ---------- drawing tools ----------
 const dcv = $('dcv'), dctx = dcv.getContext('2d');

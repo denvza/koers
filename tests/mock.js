@@ -30,6 +30,28 @@ module.exports = function mockInit(opts) {
     window.__net.rest++;
     if (fail.rest || window.__offline) throw new TypeError('Failed to fetch');
     const url = new URL(u, 'https://x/'), sym = url.searchParams.get('symbol');
+    // futures (Binance USDS-M and Bybit linear): PEPE and SHIB trade per 1000; DOT has no perpetual here
+    const FUTN = {binance: {PEPE: '1000PEPEUSDT', SHIB: '1000SHIBUSDT'}, bybit: {PEPE: '1000PEPEUSDT', SHIB: 'SHIB1000USDT'}};
+    const fut = (ex, f) => { const c = Object.keys(SPEC).find(c => (FUTN[ex][c] || c + 'USDT') === f); return c && c !== 'DOT' ? parse(c + 'USDT') : null; };
+    const now = Date.now() / 1000 | 0, h0 = Math.floor(now / 3600) * 3600;
+    const fundOf = i => 0.0001 + 0.0004 * Math.sin(i.seed * 1.7), longOf = i => 0.5 + 0.22 * Math.sin(i.seed * 3.1), oiOf = (i, t) => 1e6 * (1 + 0.06 * Math.sin(t / 86400 * 2 + i.seed));
+    if (url.hostname === 'fapi.binance.com') {
+      if (fail.fapi) throw new TypeError('Failed to fetch');
+      const i = fut('binance', sym || ''); if (!i) return {ok: false, status: 400, json: async () => ({code: -1121, msg: 'Invalid symbol.'})};
+      if (url.pathname === '/fapi/v1/premiumIndex') return resp({symbol: sym, markPrice: px(i, now) + '', lastFundingRate: fundOf(i).toFixed(8), nextFundingTime: (Math.floor(now / 28800) + 1) * 28800000});
+      if (url.pathname === '/futures/data/globalLongShortAccountRatio') { const l = longOf(i); return resp([{symbol: sym, longShortRatio: (l / (1 - l)).toFixed(4), longAccount: l.toFixed(4), shortAccount: (1 - l).toFixed(4), timestamp: h0 * 1000}]); }
+      if (url.pathname === '/futures/data/openInterestHist') { const n = +url.searchParams.get('limit') || 30, out = []; for (let k = n - 1; k >= 0; k--) { const t = h0 - k * 3600; out.push({symbol: sym, sumOpenInterest: oiOf(i, t).toFixed(3), sumOpenInterestValue: (oiOf(i, t) * px(i, t)).toFixed(2), timestamp: t * 1000}); } return resp(out); }
+      return {ok: false, status: 404, json: async () => ({})};
+    }
+    if (url.hostname === 'api.bybit.com') {
+      if (fail.bybit) throw new TypeError('Failed to fetch');
+      const i = fut('bybit', sym || ''); if (!i) return resp({retCode: 10001, retMsg: 'params error', result: {}});
+      if (url.pathname === '/v5/market/tickers') return resp({retCode: 0, result: {list: [{symbol: sym, fundingRate: (fundOf(i) * 0.9).toFixed(8), nextFundingTime: (Math.floor(now / 28800) + 1) * 28800000 + '', openInterest: oiOf(i, now).toFixed(3)}]}});
+      if (url.pathname === '/v5/market/account-ratio') { const l = longOf(i) * 0.97; return resp({retCode: 0, result: {list: [{symbol: sym, buyRatio: l.toFixed(4), sellRatio: (1 - l).toFixed(4), timestamp: h0 * 1000 + ''}]}}); }
+      if (url.pathname === '/v5/market/open-interest') { const n = +url.searchParams.get('limit') || 50, out = []; for (let k = 0; k < n; k++) { const t = h0 - k * 3600; out.push({openInterest: oiOf(i, t).toFixed(3), timestamp: t * 1000 + ''}); } return resp({retCode: 0, result: {list: out}}); }
+      return resp({retCode: 10001, retMsg: 'params error', result: {}});
+    }
+    if (url.pathname.endsWith('ticker/price') && sym === 'EURUSDT') return resp({symbol: 'EURUSDT', price: (1 / 0.95).toFixed(4)});
     if (url.pathname.endsWith('exchangeInfo')) {
       const info = parse(sym || '');
       if (!info) return {ok: false, status: 400, json: async () => ({code: -1121, msg: 'Invalid symbol.'})};

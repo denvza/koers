@@ -17,6 +17,9 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     static volatile boolean foreground;
@@ -92,6 +95,36 @@ public class MainActivity extends Activity {
     }
 
     private class Bridge {
+        /** Fetches market data for the Long/Short panel outside the WebView (the futures servers do not allow every web origin).
+         *  Only the public Binance and Bybit market-data servers; the answer comes back via window.__ng(id, status, body). */
+        @JavascriptInterface
+        public void httpGet(final String id, final String url) {
+            new Thread(new Runnable() { public void run() {
+                int code = 0;
+                String body = null;
+                if (url.startsWith("https://fapi.binance.com/") || url.startsWith("https://api.bybit.com/") || url.startsWith("https://api.binance.com/")) {
+                    try {
+                        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                        c.setConnectTimeout(5000);
+                        c.setReadTimeout(8000);
+                        code = c.getResponseCode();
+                        InputStream in = code < 400 ? c.getInputStream() : c.getErrorStream();
+                        if (in != null) {
+                            ByteArrayOutputStream buf = new ByteArrayOutputStream();
+                            byte[] b = new byte[8192];
+                            int n;
+                            while ((n = in.read(b)) > 0) buf.write(b, 0, n);
+                            in.close();
+                            body = buf.toString("UTF-8");
+                        }
+                        c.disconnect();
+                    } catch (Exception e) { code = 0; body = null; }
+                }
+                final String js = "window.__ng&&window.__ng(" + JSONObject.quote(id) + "," + code + "," + (body == null ? "null" : JSONObject.quote(body)) + ")";
+                runOnUiThread(new Runnable() { public void run() { if (web != null) web.evaluateJavascript(js, null); } });
+            } }, "http").start();
+        }
+
         @JavascriptInterface
         public String getAlarms() {
             return AlarmService.prefs(MainActivity.this).getString("alarms", "");
