@@ -22,6 +22,12 @@ Gratis Android-app (en losse webpagina) die crypto-koersen **per seconde** laat 
 - Twee MA's (EMA of SMA), VWAP, Bollinger Bands, RSI, MACD
 - Alles in te stellen en los aan of uit te zetten
 
+**Signalen en trend**
+- Long/Short-signalen (Supertrend): een LONG- of SHORT-pijl als de trend omslaat op een gesloten kaars, met een vak voor instap, stop-loss (rood) en TP1/TP2 (groen), en het resultaat in R. De legenda toont hoe de signalen het in de getoonde grafiek deden (aantal trades, winstpercentage, totaal R)
+- Trendlint: Hull-gemiddelde, groen als hij stijgt en rood als hij daalt, met ATR-banden
+- Tijdframe-tabel: trend (EMA 20/50) en RSI op 1m, 5m, 15m, 1h, 4h en 1D, plus de volatiliteit
+- Dit is geen beleggingsadvies: signalen geven geen garantie
+
 **Tekenen**
 - Trendlijnen, horizontale en verticale lijnen, Fibonacci retracement
 - Opgeslagen per munt; ze blijven op hun plek als je het interval wisselt
@@ -29,7 +35,8 @@ Gratis Android-app (en losse webpagina) die crypto-koersen **per seconde** laat 
 **Alarmen**
 - Prijsalarm (boven of onder een prijs)
 - RSI-alarm (RSI boven of onder een niveau, op een gekozen interval)
-- In de Android-app ook als de app dicht is: een achtergronddienst controleert prijzen elke 5 seconden en de RSI elke 15 seconden
+- Signaal-alarm: een melding bij elk nieuw LONG- of SHORT-signaal van een munt op een interval
+- In de Android-app ook als de app dicht is: een achtergronddienst controleert prijzen elke 5 seconden, en de RSI en signalen elke 15 seconden
 
 **Volglijst**
 - 14 bekende munten, en elke andere munt die op Binance in USDT of EUR verhandeld wordt is toe te voegen
@@ -96,7 +103,8 @@ Wat er getest wordt:
 - Opstarten zonder internet, geblokkeerde live-stream, wegvallende verbinding
 - Kapotte opgeslagen instellingen, munten die niet bestaan
 - Heel snel wisselen van munt en interval tijdens het laden
-- Prijs- en RSI-alarmen, indicatoren, tekenen, volglijst
+- Prijs-, RSI- en signaal-alarmen, Long/Short-signalen, trendlint, tijdframe-tabel, indicatoren, tekenen, volglijst
+- De Android-dienst berekent RSI en signalen precies hetzelfde als de app (`tests/java/run.sh`)
 
 Niet automatisch getest: de echte Android-meldingen, de achtergronddienst en volledig scherm op een telefoon.
 

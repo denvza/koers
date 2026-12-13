@@ -94,25 +94,44 @@ public class AlarmService extends Service {
     private void check(Set<String> syms) throws Exception {
         // RSI alarms need candles, so they are checked every 15 seconds instead of every 5
         Map<String, Double> rsi = new HashMap<String, Double>();
+        Map<String, double[]> sig = new HashMap<String, double[]>();
         if (System.currentTimeMillis() - lastRsi >= 14000) {
             lastRsi = System.currentTimeMillis();
             JSONArray a0;
             synchronized (AlarmService.class) { a0 = new JSONArray(prefs(this).getString("alarms", "[]")); }
             for (int i = 0; i < a0.length(); i++) {
                 JSONObject o = a0.getJSONObject(i);
-                if (isFired(o) || !"rsi".equals(o.optString("k"))) continue;
+                if (isFired(o)) continue;
+                if ("sig".equals(o.optString("k"))) {
+                    String key = sigKey(o);
+                    if (!sig.containsKey(key)) sig.put(key, sigFor(o.getString("s"), o.getInt("iv"), o.optInt("atr", 10), o.optDouble("mult", 3)));
+                    continue;
+                }
+                if (!"rsi".equals(o.optString("k"))) continue;
                 String key = rsiKey(o);
                 if (!rsi.containsKey(key)) rsi.put(key, rsiFor(o.getString("s"), o.getInt("iv"), o.optInt("len", 14)));
             }
         }
         Map<String, Double> prices = fetch(syms);
-        if (prices.isEmpty() && rsi.isEmpty()) return;
+        if (prices.isEmpty() && rsi.isEmpty() && sig.isEmpty()) return;
         synchronized (AlarmService.class) {
             JSONArray a = new JSONArray(prefs(this).getString("alarms", "[]"));
             boolean changed = false;
             for (int i = 0; i < a.length(); i++) {
                 JSONObject o = a.getJSONObject(i);
                 if (isFired(o)) continue;
+                if ("sig".equals(o.optString("k"))) {
+                    // signal alarms stay active: they notify on every new LONG or SHORT
+                    double[] st = sig.get(sigKey(o));
+                    if (st == null || st[0] <= o.optDouble("last", 0)) continue;
+                    o.put("last", (long) st[0]);
+                    o.put("lastSide", (int) st[1]);
+                    changed = true;
+                    String side = st[1] > 0 ? "LONG" : "SHORT";
+                    Notifs.alarm(this, side + "-signaal " + o.getString("s"), side + "-signaal " + o.getString("s") + " (" + o.optString("lab")
+                            + ", Supertrend " + o.optInt("atr", 10) + " " + num(o.optDouble("mult", 3), o.optDouble("mult", 3) == Math.floor(o.optDouble("mult", 3)) ? 0 : 1) + ")");
+                    continue;
+                }
                 boolean isRsi = "rsi".equals(o.optString("k"));
                 Double now = isRsi ? rsi.get(rsiKey(o)) : prices.get(o.getString("s"));
                 if (now == null) continue;
@@ -142,6 +161,67 @@ public class AlarmService extends Service {
 
     private static String rsiKey(JSONObject o) {
         return o.optString("s") + "|" + o.optInt("iv") + "|" + o.optInt("len", 14);
+    }
+
+    private static String sigKey(JSONObject o) {
+        return o.optString("s") + "|" + o.optInt("iv") + "|" + o.optInt("atr", 10) + "|" + o.optDouble("mult", 3);
+    }
+
+    /** Candles [t, close, high, low] for any interval; custom intervals are built from 1s candles, as in the app. */
+    static List<double[]> candles(String sym, int iv, int need) {
+        String nat = null;
+        for (int i = 0; i < NAT.length; i++) if (NAT[i] == iv) nat = NAT_S[i];
+        if (nat != null) return klines(sym, nat, Math.min(1000, need), 0);
+        List<double[]> all = new ArrayList<double[]>();
+        long end = 0;
+        for (int pg = 0; pg < 8; pg++) {
+            List<double[]> r = klines(sym, "1s", 1000, end);
+            if (r == null || r.isEmpty()) break;
+            all.addAll(0, r);
+            end = (long) r.get(0)[0] - 1;
+            if ((all.get(all.size() - 1)[0] - all.get(0)[0]) / 1000.0 / iv >= need) break;
+        }
+        return aggregate(all, iv);
+    }
+
+    /** Latest Supertrend flip on a closed candle: {time, +1 long / -1 short}; {0, 0} if none; null without data. Same as sigScan in the app. */
+    static double[] sigFor(String sym, int iv, int n, double m) {
+        List<double[]> src = candles(sym, iv, n * 6 + 50);
+        if (src == null || src.size() < n + 3) return null;
+        int[] dir = supertrend(src, n, m);
+        for (int i = src.size() - 2; i > 0; i--)
+            if (dir[i] != 0 && dir[i - 1] != 0 && dir[i] != dir[i - 1]) return new double[]{src.get(i)[0], dir[i]};
+        return new double[]{0, 0};
+    }
+
+    static int[] supertrend(List<double[]> src, int n, double m) {
+        int N = src.size();
+        double[] atr = new double[N];
+        boolean[] has = new boolean[N];
+        double a = 0, sum = 0;
+        for (int i = 0; i < N; i++) {
+            double[] b = src.get(i);
+            double pc = i > 0 ? src.get(i - 1)[1] : b[1];
+            double tr = Math.max(b[2] - b[3], Math.max(Math.abs(b[2] - pc), Math.abs(b[3] - pc)));
+            if (i < n) { sum += tr; if (i == n - 1) { a = sum / n; atr[i] = a; has[i] = true; } }
+            else { a = (a * (n - 1) + tr) / n; atr[i] = a; has[i] = true; }
+        }
+        int[] dir = new int[N];
+        Double fu = null, fd = null;
+        int d = 1;
+        for (int i = 0; i < N; i++) {
+            if (!has[i]) continue;
+            double[] b = src.get(i);
+            double hl2 = (b[2] + b[3]) / 2, up = hl2 - m * atr[i], dn = hl2 + m * atr[i], pc = i > 0 ? src.get(i - 1)[1] : b[1];
+            double nfu = fu != null && pc > fu ? Math.max(up, fu) : up;
+            double nfd = fd != null && pc < fd ? Math.min(dn, fd) : dn;
+            if (fu == null) d = b[1] >= hl2 ? 1 : -1;
+            else if (d == -1 && b[1] > fd) d = 1;
+            else if (d == 1 && b[1] < fu) d = -1;
+            fu = nfu; fd = nfd;
+            dir[i] = d;
+        }
+        return dir;
     }
 
     private static final int[] NAT = {60, 180, 300, 900, 1800, 3600, 7200, 14400, 43200, 86400, 604800};
@@ -176,8 +256,9 @@ public class AlarmService extends Service {
         List<double[]> out = new ArrayList<double[]>();
         for (double[] b : rows) {
             double t = Math.floor(b[0] / ms) * ms;
-            if (!out.isEmpty() && out.get(out.size() - 1)[0] == t) out.get(out.size() - 1)[1] = b[1];
-            else out.add(new double[]{t, b[1]});
+            double[] last = out.isEmpty() ? null : out.get(out.size() - 1);
+            if (last != null && last[0] == t) { last[1] = b[1]; last[2] = Math.max(last[2], b[2]); last[3] = Math.min(last[3], b[3]); }
+            else out.add(new double[]{t, b[1], b[2], b[3]});
         }
         return out;
     }
@@ -194,7 +275,7 @@ public class AlarmService extends Service {
         return out;
     }
 
-    /** [openTime, close] per candle, oldest first. */
+    /** [openTime, close, high, low] per candle, oldest first. */
     static List<double[]> klines(String sym, String interval, int limit, long end) {
         String body = get("/api/v3/klines?symbol=" + sym + "&interval=" + interval + "&limit=" + limit + (end > 0 ? "&endTime=" + end : ""));
         if (body == null) return null;
@@ -203,7 +284,7 @@ public class AlarmService extends Service {
             List<double[]> out = new ArrayList<double[]>();
             for (int i = 0; i < arr.length(); i++) {
                 JSONArray k = arr.getJSONArray(i);
-                out.add(new double[]{k.getLong(0), Double.parseDouble(k.getString(4))});
+                out.add(new double[]{k.getLong(0), Double.parseDouble(k.getString(4)), Double.parseDouble(k.getString(2)), Double.parseDouble(k.getString(3))});
             }
             return out;
         } catch (Exception e) { return null; }

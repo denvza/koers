@@ -9,4 +9,4 @@ node server.js > /dev/null & SRV=$!; sleep 1
 java -cp cls:json.jar:$AJ nl.koers.seconde.T | grep -v unknown | sed 's/ java=/ = /' | sort > java.out
 node cmp.js | sed 's/ js  =/ =/' | sort > js.out
 kill $SRV
-if diff java.out js.out; then echo "RSI Android == app: OK"; cat java.out; else echo "VERSCHIL"; exit 1; fi
+if diff java.out js.out; then echo "RSI en signalen Android == app: OK"; cat java.out; else echo "VERSCHIL"; exit 1; fi

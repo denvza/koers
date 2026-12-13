@@ -33,6 +33,16 @@ section[hidden]{display:none}
 #legend span{margin-right:8px;white-space:nowrap}
 #legend i{font-style:normal;color:var(--mute)}
 #legend span.g{white-space:normal}
+#legend .mtfl{pointer-events:auto;cursor:pointer}
+#legend .mtfl b{font-weight:600;margin-right:2px}
+#mtf{position:absolute;z-index:3;top:8px;right:80px;background:rgba(19,23,34,.88);border:1px solid var(--line);border-radius:6px;font-size:11px;line-height:1.35;font-variant-numeric:tabular-nums;cursor:pointer}
+#mtf[hidden]{display:none}
+#mtf table{border-collapse:collapse}
+#mtf th,#mtf td{padding:2px 7px;text-align:left;white-space:nowrap}
+#mtf th{color:var(--mute);font-weight:500;border-bottom:1px solid var(--line)}
+#mtf td.r{text-align:right}
+#mtf .vol{padding:3px 7px;color:var(--mute);border-bottom:1px solid var(--line)}
+.bull{color:#00c853}.bear{color:#ff1744}.neu{color:var(--mute)}
 #legend .ind{pointer-events:auto;cursor:pointer}
 #legend .t{pointer-events:auto;cursor:pointer}
 #wrap.drawing #legend .t,#wrap.drawing #legend .ind{pointer-events:none}
@@ -171,6 +181,7 @@ body.fs #top,body.fs #tabs,body.fs #rngbar{display:none}
         <button id="dclr" aria-label="Alle lijnen wissen"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h12M8 6V4h4v2M6 6l1 11h6l1-11"/></svg></button>
       </div>
       <div id="legend"></div>
+      <div id="mtf" hidden role="button" aria-label="Tijdframe-tabel, tik om in te klappen"></div>
       <button id="fsX" aria-label="Volledig scherm sluiten"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6 2v4H2M16 6h-4V2M12 16v-4h4M2 12h4v4"/></svg></button>
       <button id="live" aria-label="Terug naar live"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9h10M9 5l4 4-4 4M15 3v12"/></svg></button>
     </div>
@@ -212,11 +223,15 @@ body.fs #top,body.fs #tabs,body.fs #rngbar{display:none}
 </nav>
 <div id="sheet" hidden><div class="panel" role="dialog" aria-label="Alarm">
   <h3>Alarm · <span id="aSym"></span></h3>
-  <div class="seg" id="aMode" style="margin:10px 0 12px"><button data-m="p">Prijs</button><button data-m="r">RSI</button></div>
+  <div class="seg" id="aMode" style="margin:10px 0 12px"><button data-m="p">Prijs</button><button data-m="r">RSI</button><button data-m="s">Signaal</button></div>
   <div id="aPriceBox">
   <div class="now">Nu: <span id="aNow">–</span></div>
   <input id="aPrice" inputmode="decimal" autocomplete="off" aria-label="Alarmprijs">
   <div class="steps"><button data-p="-1">−1%</button><button data-p="-0.1">−0,1%</button><button data-p="0.1">+0,1%</button><button data-p="1">+1%</button></div>
+  </div>
+  <div id="aSigBox" hidden>
+  <div class="now">Long/Short <span id="sPar"></span> op <span id="sIv"></span>-kaarsen · laatste: <span id="sLast">–</span></div>
+  <p style="color:var(--mute);font-size:13px;margin:4px 0 0">Je krijgt een melding bij <b>elk nieuw</b> LONG- of SHORT-signaal van deze munt op dit interval, ook als de app dicht is. Het alarm blijft staan tot je het verwijdert.</p>
   </div>
   <div id="aRsiBox" hidden>
   <div class="now">RSI <span id="rLen"></span> op <span id="rIv"></span>-kaarsen · Nu: <span id="rNow">–</span></div>
@@ -240,6 +255,11 @@ body.fs #top,body.fs #tabs,body.fs #rngbar{display:none}
   <div class="ir"><input type="checkbox" id="i_rsi" aria-label="RSI aan of uit"><b style="color:#b39ddb">RSI</b><input type="number" id="i_rsil" min="2" max="200" inputmode="numeric" aria-label="Lengte RSI"></div>
   <div class="ir"><input type="checkbox" id="i_bb" aria-label="Bollinger Bands aan of uit"><b style="color:#64b5f6">Bollinger</b><input type="number" class="sm" id="i_bbl" min="2" max="500" inputmode="numeric" aria-label="Lengte Bollinger Bands"><input type="number" class="sm" id="i_bbm" min="0.5" max="5" step="0.5" inputmode="decimal" aria-label="Breedte in standaardafwijkingen"></div>
   <div class="ir"><input type="checkbox" id="i_macd" aria-label="MACD aan of uit"><b style="color:#2962ff">MACD</b><input type="number" class="sm" id="i_mf" min="1" max="200" inputmode="numeric" aria-label="MACD snelle lengte"><input type="number" class="sm" id="i_ms" min="2" max="400" inputmode="numeric" aria-label="MACD trage lengte"><input type="number" class="sm" id="i_mg" min="1" max="200" inputmode="numeric" aria-label="MACD signaal lengte"></div>
+  <h2 style="margin-top:16px">Signalen en trend</h2>
+  <div class="ir"><input type="checkbox" id="i_st" aria-label="Long/short-signalen aan of uit"><b style="color:#00c853">Long/Short</b><input type="number" class="sm" id="i_sta" min="2" max="100" inputmode="numeric" aria-label="ATR-lengte"><input type="number" class="sm" id="i_stm" min="0.5" max="10" step="0.5" inputmode="decimal" aria-label="ATR-factor"><input type="number" class="sm" id="i_str" min="0.5" max="10" step="0.5" inputmode="decimal" aria-label="Doel in R"></div>
+  <div class="ir"><input type="checkbox" id="i_rib" aria-label="Trendlint aan of uit"><b style="color:#00c853">Trend<span style="color:#ff1744">lint</span></b><input type="number" class="sm" id="i_ribl" min="5" max="300" inputmode="numeric" aria-label="Lengte trendlint"><input type="number" class="sm" id="i_ribm" min="0.5" max="10" step="0.5" inputmode="decimal" aria-label="Breedte banden in ATR"></div>
+  <div class="ir"><input type="checkbox" id="i_mtf" aria-label="Tijdframe-tabel aan of uit"><b>Tijdframes</b><small>trend en RSI op 1m t/m 1D</small></div>
+  <p style="color:var(--mute);font-size:13px;margin:8px 0 0"><b>Long/Short</b> (ATR-lengte, factor, doel): signaal als de Supertrend omslaat, op een gesloten kaars. Stop-loss op de Supertrend-lijn, TP1 op 1R, TP2 op het doel. <b>Trendlint</b> (lengte, breedte): Hull-gemiddelde, groen als hij stijgt en rood als hij daalt, met ATR-banden. Geen beleggingsadvies: de score linksboven laat zien hoe de signalen het in deze grafiek deden.</p>
   <p style="color:var(--mute);font-size:13px;margin:10px 0 0">De lengte is het aantal kaarsen. EMA 9 op 15s-kaarsen kijkt dus naar de laatste ruim 2 minuten. Bollinger: lengte en breedte (standaardafwijkingen). MACD: snel, traag, signaal.</p>
   <div class="seg" style="margin-top:12px"><button id="indAllOn">Alles aan</button><button id="indAllOff">Alles uit</button></div>
   <button class="ghost" id="indClose">Sluiten</button>
@@ -280,7 +300,7 @@ const C = {up:'#089981',down:'#f23645',mute:'#787b86',grid:'rgba(42,46,57,.55)',
 const MAXB = 14400;
 
 let S = {coin:'BTC',quote:'USDT',iv:1,range:900,line:false,vol:true,tab:'chartView'};
-const IND_DEF = {ma1: {on: true, type: 'EMA', len: 9}, ma2: {on: true, type: 'SMA', len: 21}, vwap: {on: true}, rsi: {on: true, len: 14}, bb: {on: true, len: 20, mult: 2}, macd: {on: true, fast: 12, slow: 26, signal: 9}};
+const IND_DEF = {ma1: {on: true, type: 'EMA', len: 9}, ma2: {on: true, type: 'SMA', len: 21}, vwap: {on: true}, rsi: {on: true, len: 14}, bb: {on: true, len: 20, mult: 2}, macd: {on: true, fast: 12, slow: 26, signal: 9}, st: {on: true, atr: 10, mult: 3, rr: 2}, rib: {on: true, len: 55, mult: 1.5}, mtf: {on: true}};
 try { Object.assign(S, JSON.parse(localStorage.getItem('kps') || '{}')); } catch (e) {}
 let MYCOINS = [];
 try { MYCOINS = JSON.parse(localStorage.getItem('kps-coins') || '[]'); } catch (e) {}
@@ -480,7 +500,7 @@ function schedule() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; hea
 
 
 // ---------- header + legend ----------
-let axW = 0;
+let axW = '';
 function head() {
   const last = agg[agg.length - 1];
   const tk = tick[sym()];
@@ -508,7 +528,10 @@ function head() {
   }
   if (b && !S.legMin) h += indLegend(b.t);
   $('legend').innerHTML = h;
-  try { const w = chart.priceScale('right').width(); if (w && w !== axW) { axW = w; $('legend').style.right = (w + 8) + 'px'; $('live').style.right = (w + 6) + 'px'; } } catch (e) {}
+  try {
+    const w = chart.priceScale('right').width(), mw = $('mtf').hidden ? 0 : $('mtf').offsetWidth + 8, key = w + '|' + mw;
+    if (w && key !== axW) { axW = key; $('legend').style.right = (w + 8 + mw) + 'px'; $('live').style.right = (w + 6) + 'px'; $('mtf').style.right = (w + 8) + 'px'; }
+  } catch (e) {}
 }
 
 // ---------- chart (TradingView Lightweight Charts) ----------
@@ -557,7 +580,7 @@ let agg = [], tickKnown = false;
 window.__agg = () => agg; // used by the automated tests
 function applyPrec() {
   const pf = {type: 'custom', minMove: 10 ** -prec, formatter: p => fmt(p, prec)};
-  for (const x of [candle, area, maS1, maS2, vwapS, bbU, bbM, bbL]) x.applyOptions({priceFormat: pf});
+  for (const x of [candle, area, maS1, maS2, vwapS, bbU, bbM, bbL, ribS, ribU, ribL]) x.applyOptions({priceFormat: pf});
   const mf = {type: 'custom', minMove: 10 ** -(prec + 2), formatter: p => fmtI(p, Math.min(prec + 2, 8))};
   for (const x of [macdL, macdSg, macdH]) if (x) x.applyOptions({priceFormat: mf});
   schedule();
@@ -710,7 +733,9 @@ function syncNative() {
   if (fresh.length) { const a = fresh[fresh.length - 1]; $('toastT').textContent = `${aText(a)} gekomen (om ${hms(a.fired)})`; $('toast').hidden = false; }
 }
 if (NA) { setInterval(syncNative, 2000); document.addEventListener('visibilitychange', syncNative); }
-const aText = a => a.k === 'rsi'
+const aText = a => a.k === 'sig'
+  ? `${a.s} Long/Short-signaal (${a.lab})${a.lastSide ? ' · laatste: ' + (a.lastSide > 0 ? 'LONG' : 'SHORT') + ' ' + hms(a.last) : ''}`
+  : a.k === 'rsi'
   ? `${a.s} RSI ${a.len} (${a.lab}) is ${a.up ? 'boven' : 'onder'} ${fmt(a.p, Number.isInteger(a.p) ? 0 : 1)}`
   : `${a.s} is ${a.up ? 'boven' : 'onder'} ${fmt(a.p, a.d)}`;
 const lines = [];
@@ -767,7 +792,12 @@ let aMode = 'p';
 function setAMode(m) {
   aMode = m;
   for (const b of $('aMode').querySelectorAll('button')) b.classList.toggle('on', b.dataset.m === m);
-  $('aPriceBox').hidden = m !== 'p'; $('aRsiBox').hidden = m !== 'r';
+  $('aPriceBox').hidden = m !== 'p'; $('aRsiBox').hidden = m !== 'r'; $('aSigBox').hidden = m !== 's';
+  if (m === 's') {
+    const I = S.ind.st, lt = SIG.trades[SIG.trades.length - 1];
+    $('sPar').textContent = `${I.atr} ${String(I.mult).replace('.', ',')}`; $('sIv').textContent = ivLabel(S.iv);
+    $('sLast').textContent = lt ? `${lt.side > 0 ? 'LONG' : 'SHORT'} om ${hms(lt.t0)}` : '–';
+  }
   $('aErr').textContent = '';
   if (m === 'r') {
     const r = rsiNow();
@@ -797,6 +827,17 @@ document.querySelector('.steps').addEventListener('click', e => {
   if (base) $('aPrice').value = inP(base * (1 + +b.dataset.p / 100));
 });
 $('aAdd').addEventListener('click', () => {
+  if (aMode === 's') {
+    const I = S.ind.st;
+    if (alarms.some(a => a.k === 'sig' && a.s === sym() && a.iv === S.iv)) { $('aErr').textContent = 'Er is al een signaal-alarm voor deze munt en dit interval.'; return; }
+    const st = sigScan(agg, I.atr, I.mult);
+    if (!st) { $('aErr').textContent = 'Er zijn nog te weinig kaarsen. Probeer het zo opnieuw.'; return; }
+    alarms.push({k: 'sig', s: sym(), iv: S.iv, lab: ivLabel(S.iv), atr: I.atr, mult: I.mult, last: st.t, lastSide: st.side, d: prec, at: Date.now()});
+    saveA(); renderAlarms(); listConnect();
+    $('aErr').textContent = '';
+    try { if (window.KoersApp) window.KoersApp.askNotify(); } catch (e) {}
+    return;
+  }
   if (aMode === 'r') {
     const lv = parseP($('aRsi').value), r = rsiNow();
     if (!(lv > 0 && lv < 100)) { $('aErr').textContent = 'Kies een RSI-niveau tussen 1 en 99.'; return; }
@@ -908,7 +949,7 @@ const bbU = chart.addSeries(LC.LineSeries, bbOpt);
 const bbM = chart.addSeries(LC.LineSeries, Object.assign({}, bbOpt, {color: 'rgba(100,181,246,.6)', lineStyle: LC.LineStyle.Dashed}));
 const bbL = chart.addSeries(LC.LineSeries, bbOpt);
 let rsiS = null, macdL = null, macdSg = null, macdH = null, oscKey = '';
-const IKEYS = ['ma1', 'ma2', 'vwap', 'rsi', 'bbU', 'bbM', 'bbL', 'macd', 'sig', 'hist'];
+const IKEYS = ['ma1', 'ma2', 'vwap', 'rsi', 'bbU', 'bbM', 'bbL', 'macd', 'sig', 'hist', 'ribM', 'ribU', 'ribL'];
 let IV = {};
 const IVmap = {};
 for (const k of IKEYS) { IV[k] = []; IVmap[k] = new Map(); }
@@ -998,6 +1039,8 @@ function indCalc() {
   const mc = I.macd.on ? macdCalc(agg, I.macd.fast, I.macd.slow, I.macd.signal) : [[], [], []];
   IV = {ma1: ma(I.ma1), ma2: ma(I.ma2), vwap: I.vwap.on ? vwapCalc(agg) : [], rsi: I.rsi.on ? rsiCalc(agg, I.rsi.len) : [],
     bbU: bb[0], bbM: bb[1], bbL: bb[2], macd: mc[0], sig: mc[1], hist: mc[2]};
+  [IV.ribM, IV.ribU, IV.ribL] = ribCalc();
+  sigCalc();
   for (const k in IV) { IVmap[k].clear(); for (const p of IV[k]) IVmap[k].set(p.time, p.value); }
 }
 function ensureOsc() {
@@ -1030,14 +1073,16 @@ function oscStretch() {
 }
 let lastShort = innerHeight < 540;
 addEventListener('resize', () => { const sh = innerHeight < 540; if (sh !== lastShort) { lastShort = sh; oscStretch(); } schedule(); });
-const indSeries = () => [[maS1, 'ma1'], [maS2, 'ma2'], [vwapS, 'vwap'], [bbU, 'bbU'], [bbM, 'bbM'], [bbL, 'bbL'], [rsiS, 'rsi'], [macdH, 'hist'], [macdL, 'macd'], [macdSg, 'sig']];
+const indSeries = () => [[ribS, 'ribM'], [ribU, 'ribU'], [ribL, 'ribL'], [maS1, 'ma1'], [maS2, 'ma2'], [vwapS, 'vwap'], [bbU, 'bbU'], [bbM, 'bbM'], [bbL, 'bbL'], [rsiS, 'rsi'], [macdH, 'hist'], [macdL, 'macd'], [macdSg, 'sig']];
 function indAll() {
   ensureOsc(); indCalc();
   for (const [ser, k] of indSeries()) if (ser) ser.setData(IV[k]);
+  sigMarkers(); mtfRender();
+  if (S.ind.mtf.on && mtfSym !== sym()) mtfLoad();
 }
 function indLive() {
   indCalc();
-  checkRsiLive();
+  checkRsiLive(); checkSigLive(); sigMarkers();
   for (const [ser, k] of indSeries()) {
     const arr = IV[k];
     if (!ser || !arr.length) continue;
@@ -1054,7 +1099,8 @@ function indLegend(t) {
   if (I.rsi.on) { const r = v('rsi'); parts.push(`<span><i style="color:#b39ddb">RSI ${I.rsi.len}</i> <span class="${r >= 70 ? 'down' : r <= 30 ? 'up' : ''}">${r == null ? '–' : r.toFixed(1).replace('.', ',')}</span></span>`); }
   if (I.macd.on) { const h = v('hist'), f = x => x == null ? '–' : fmtI(x, Math.min(prec + 2, 8));
     parts.push(`<span class="g"><i style="color:#2962ff">MACD ${I.macd.fast} ${I.macd.slow} ${I.macd.signal}</i> <span style="color:#2962ff">${f(v('macd'))}</span> <span style="color:#ff6d00">${f(v('sig'))}</span> <span class="${h == null ? '' : h >= 0 ? 'up' : 'down'}">${f(h)}</span></span>`); }
-  return parts.length ? `<div class="ind" title="Tik om indicatoren aan of uit te zetten">${parts.join(' ')}</div>` : '';
+  const sg = sigLegend(ts); if (sg) parts.push(sg);
+  return (parts.length ? `<div class="ind" title="Tik om indicatoren aan of uit te zetten">${parts.join(' ')}</div>` : '') + mtfLegend();
 }
 function indForm() {
   const I = S.ind;
@@ -1064,6 +1110,9 @@ function indForm() {
   $('i_rsi').checked = I.rsi.on; $('i_rsil').value = I.rsi.len;
   $('i_bb').checked = I.bb.on; $('i_bbl').value = I.bb.len; $('i_bbm').value = I.bb.mult;
   $('i_macd').checked = I.macd.on; $('i_mf').value = I.macd.fast; $('i_ms').value = I.macd.slow; $('i_mg').value = I.macd.signal;
+  $('i_st').checked = I.st.on; $('i_sta').value = I.st.atr; $('i_stm').value = I.st.mult; $('i_str').value = I.st.rr;
+  $('i_rib').checked = I.rib.on; $('i_ribl').value = I.rib.len; $('i_ribm').value = I.rib.mult;
+  $('i_mtf').checked = I.mtf.on;
 }
 const clampI = (v, lo, hi, d) => { v = parseInt(v, 10); return v >= lo && v <= hi ? v : d; };
 $('indSheet').addEventListener('change', () => {
@@ -1076,6 +1125,10 @@ $('indSheet').addEventListener('change', () => {
   I.bb = {on: $('i_bb').checked, len: clampI($('i_bbl').value, 2, 500, I.bb.len), mult: bm >= 0.1 && bm <= 10 ? bm : I.bb.mult};
   const mf = clampI($('i_mf').value, 1, 200, I.macd.fast), ms = clampI($('i_ms').value, 2, 400, I.macd.slow);
   I.macd = {on: $('i_macd').checked, fast: Math.min(mf, ms), slow: Math.max(mf, ms), signal: clampI($('i_mg').value, 1, 200, I.macd.signal)};
+  const fl = (id, lo, hi, d) => { const v = parseFloat(String($(id).value).replace(',', '.')); return v >= lo && v <= hi ? v : d; };
+  I.st = {on: $('i_st').checked, atr: clampI($('i_sta').value, 2, 100, I.st.atr), mult: fl('i_stm', 0.5, 10, I.st.mult), rr: fl('i_str', 0.5, 10, I.st.rr)};
+  I.rib = {on: $('i_rib').checked, len: clampI($('i_ribl').value, 5, 300, I.rib.len), mult: fl('i_ribm', 0.5, 10, I.rib.mult)};
+  const mOn = I.mtf.on; I.mtf = {on: $('i_mtf').checked}; if (I.mtf.on && !mOn) mtfLoad();
   save(); indForm(); indAll(); schedule();
 });
 $('fx').addEventListener('click', () => { indForm(); $('indSheet').hidden = false; });
@@ -1103,6 +1156,7 @@ window.koersBack = () => {
   return false;
 };
 $('legend').addEventListener('click', e => {
+  if (e.target.closest('.mtfl')) { S.mtfOpen = true; save(); mtfRender(); schedule(); return; }
   if (e.target.closest('.ind')) openInd();
   else if (e.target.closest('.t')) { S.legMin = !S.legMin; save(); head(); }
 });
@@ -1112,6 +1166,267 @@ $('mIndOff').addEventListener('click', () => { indSetAll(false); });
 $('indAllOn').addEventListener('click', () => indSetAll(true));
 $('indAllOff').addEventListener('click', () => indSetAll(false));
 $('indSheet').addEventListener('click', e => { if (e.target === $('indSheet')) $('indSheet').hidden = true; });
+
+// ---------- signals (Supertrend long/short), trend ribbon (Hull MA), multi-timeframe table ----------
+const GREEN = '#00c853', RED = '#ff1744';
+const ribOpt = w => ({lineWidth: w, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false});
+const ribS = chart.addSeries(LC.LineSeries, ribOpt(3)), ribU = chart.addSeries(LC.LineSeries, ribOpt(1)), ribL = chart.addSeries(LC.LineSeries, ribOpt(1));
+const mkC = LC.createSeriesMarkers(candle, []), mkA = LC.createSeriesMarkers(area, []);
+let SIG = {trades: [], dir: 0}, sigKey = '';
+
+function atrArr(src, n) {
+  const out = new Array(src.length).fill(null); let a = 0, sum = 0;
+  for (let i = 0; i < src.length; i++) {
+    const b = src[i], pc = i ? src[i - 1].c : b.c, tr = Math.max(b.h - b.l, Math.abs(b.h - pc), Math.abs(b.l - pc));
+    if (i < n) { sum += tr; if (i === n - 1) { a = sum / n; out[i] = a; } }
+    else { a = (a * (n - 1) + tr) / n; out[i] = a; }
+  }
+  return out;
+}
+// Supertrend: dir +1 (up) / -1 (down) and the trailing line, per candle
+function supertrend(src, n, m) {
+  const atr = atrArr(src, n), N = src.length, dir = new Array(N).fill(0), line = new Array(N).fill(null);
+  let fu = null, fd = null, d = 1;
+  for (let i = 0; i < N; i++) {
+    if (atr[i] == null) continue;
+    const b = src[i], hl2 = (b.h + b.l) / 2, up = hl2 - m * atr[i], dn = hl2 + m * atr[i], pc = i ? src[i - 1].c : b.c;
+    const nfu = fu != null && pc > fu ? Math.max(up, fu) : up;
+    const nfd = fd != null && pc < fd ? Math.min(dn, fd) : dn;
+    if (fu == null) d = b.c >= hl2 ? 1 : -1;
+    else if (d === -1 && b.c > fd) d = 1;
+    else if (d === 1 && b.c < fu) d = -1;
+    fu = nfu; fd = nfd;
+    dir[i] = d; line[i] = d === 1 ? fu : fd;
+  }
+  return {dir, line};
+}
+// latest signal (direction change) on a closed candle: {t, side}
+function sigScan(src, n, m) {
+  if (src.length < n + 3) return null;
+  const {dir} = supertrend(src, n, m);
+  for (let i = src.length - 2; i > 0; i--) if (dir[i] && dir[i - 1] && dir[i] !== dir[i - 1]) return {t: src[i].t, side: dir[i]};
+  return {t: 0, side: 0};
+}
+function sigCalc() {
+  const I = S.ind.st, n = agg.length;
+  SIG = {trades: [], dir: 0};
+  if (!I.on || n < I.atr + 3) return;
+  const {dir, line} = supertrend(agg, I.atr, I.mult), last = n - 2;
+  let open = null;
+  const close = (t, i, px, why) => { t.t1 = agg[i].t; t.r = (px - t.entry) * t.side / t.risk; t.why = why; };
+  for (let i = 1; i < n; i++) {
+    const b = agg[i];
+    if (open) {
+      const t = open, L = t.side === 1;
+      if (L ? b.l <= t.sl : b.h >= t.sl) { close(t, i, t.sl, 'SL'); open = null; }
+      else {
+        if (L ? b.h >= t.tp1 : b.l <= t.tp1) t.tp1Hit = true;
+        if (L ? b.h >= t.tp2 : b.l <= t.tp2) { close(t, i, t.tp2, 'TP2'); open = null; }
+      }
+    }
+    if (i <= last && dir[i] && dir[i - 1] && dir[i] !== dir[i - 1]) {
+      if (open) { close(open, i, b.c, 'omkering'); open = null; }
+      const entry = b.c, sl = line[i], risk = Math.abs(entry - sl);
+      if (risk > 0) { open = {side: dir[i], t0: b.t, entry, sl, risk, tp1: entry + dir[i] * risk, tp2: entry + dir[i] * risk * I.rr}; SIG.trades.push(open); }
+    }
+  }
+  if (open) { open.open = true; open.t1 = agg[n - 1].t; open.r = (agg[n - 1].c - open.entry) * open.side / open.risk; }
+  SIG.dir = dir[last] || 0;
+}
+function sigStats() {
+  const done = SIG.trades.filter(t => !t.open);
+  const win = done.filter(t => t.r > 0).length, tot = done.reduce((a, t) => a + t.r, 0);
+  return {n: done.length, win, pct: done.length ? Math.round(win / done.length * 100) : 0, tot};
+}
+function sigMarkers() {
+  const key = S.ind.st.on + '|' + S.line + '|' + SIG.trades.map(t => t.t0).join(',');
+  if (key === sigKey) return;
+  sigKey = key;
+  const ms = S.ind.st.on ? SIG.trades.map(t => ({time: tsec(t.t0), position: t.side === 1 ? 'belowBar' : 'aboveBar',
+    shape: t.side === 1 ? 'arrowUp' : 'arrowDown', color: t.side === 1 ? GREEN : RED, text: t.side === 1 ? 'LONG' : 'SHORT'})) : [];
+  try { (S.line ? mkA : mkC).setMarkers(ms); (S.line ? mkC : mkA).setMarkers([]); } catch (e) {}
+}
+// Hull moving average, O(n) weighted averages
+function wmaA(x, n) {
+  const out = new Array(x.length).fill(null), den = n * (n + 1) / 2; let num = 0, sum = 0;
+  for (let i = 0; i < x.length; i++) {
+    if (i < n) { num += (i + 1) * x[i]; sum += x[i]; if (i === n - 1) out[i] = num / den; continue; }
+    num += n * x[i] - sum; sum += x[i] - x[i - n]; out[i] = num / den;
+  }
+  return out;
+}
+function hmaA(cl, n) {
+  const h = Math.max(2, Math.round(n / 2)), q = Math.max(2, Math.round(Math.sqrt(n)));
+  const a = wmaA(cl, h), b = wmaA(cl, n), out = new Array(cl.length).fill(null);
+  if (cl.length < n) return out;
+  const diff = []; for (let i = n - 1; i < cl.length; i++) diff.push(2 * a[i] - b[i]);
+  const w = wmaA(diff, q); for (let j = 0; j < w.length; j++) if (w[j] != null) out[j + n - 1] = w[j];
+  return out;
+}
+function ribCalc() {
+  const I = S.ind.rib, M = [], U = [], L = [];
+  if (!I.on || agg.length < I.len + 10) return [M, U, L];
+  const h = hmaA(agg.map(b => b.c), I.len), at = atrArr(agg, I.len);
+  let prev = null;
+  for (let i = 0; i < agg.length; i++) {
+    if (h[i] == null || at[i] == null) continue;
+    const up = prev == null || h[i] >= prev, time = tsec(agg[i].t), band = up ? 'rgba(0,200,83,.55)' : 'rgba(255,23,68,.55)';
+    M.push({time, value: h[i], color: up ? GREEN : RED});
+    U.push({time, value: h[i] + I.mult * at[i], color: band});
+    L.push({time, value: h[i] - I.mult * at[i], color: band});
+    prev = h[i];
+  }
+  return [M, U, L];
+}
+function sigLegend(ts) {
+  const I = S.ind, parts = [];
+  if (I.rib.on) {
+    const v = IVmap.ribM.get(ts), arr = IV.ribM, i = arr.findIndex(p => p.time === ts), up = i > 0 ? arr[i].value >= arr[i - 1].value : null;
+    parts.push(`<span><i style="color:${up === false ? RED : GREEN}">Trend ${I.rib.len}</i> ${v == null ? '–' : fmt(v, prec) + (up == null ? '' : up ? ' ▲' : ' ▼')}</span>`);
+  }
+  if (I.st.on) {
+    const st = sigStats(), lt = SIG.trades[SIG.trades.length - 1];
+    const now = lt && lt.open ? `<span class="${lt.side > 0 ? 'up' : 'down'}">${lt.side > 0 ? 'LONG' : 'SHORT'} ${lt.r >= 0 ? '+' : ''}${fmt(lt.r, 2)}R</span>` : '';
+    parts.push(`<span class="g"><i style="color:${GREEN}">L</i><i>/</i><i style="color:${RED}">S</i> <i>${I.st.atr} ${String(I.st.mult).replace('.', ',')}</i> ${now} <i title="afgesloten trades · winstpercentage · totaal in R">${st.n ? `${st.n}× ${st.pct}% ${st.tot >= 0 ? '+' : ''}${fmt(st.tot, 1)}R` : 'nog geen trades'}</i></span>`);
+  }
+  return parts.join(' ');
+}
+// boxes: entry → TP2 (green) and entry → stop-loss (red), with the result in R
+function drawSignals(ps) {
+  if (!S.ind.st.on || !SIG.trades.length) return;
+  const W = ps.width, c = dctx, last = SIG.trades.length - 1;
+  c.save(); c.font = '10px -apple-system,Segoe UI,Roboto,sans-serif'; c.textBaseline = 'middle'; c.lineWidth = 1;
+  SIG.trades.forEach((t, k) => {
+    let x0 = xOf(t.t0), x1 = xOf(t.t1);
+    if (x0 == null || x1 == null) return;
+    if (t.open) x1 = Math.max(x1, x0 + 40);
+    if (x1 < 0 || x0 > W) return;
+    const ye = yOf(t.entry), ys = yOf(t.sl), y1 = yOf(t.tp1), y2 = yOf(t.tp2);
+    if ([ye, ys, y1, y2].some(v => v == null)) return;
+    const w = Math.max(2, x1 - x0);
+    c.fillStyle = 'rgba(0,200,83,.15)'; c.fillRect(x0, Math.min(ye, y2), w, Math.abs(y2 - ye));
+    c.fillStyle = 'rgba(255,23,68,.15)'; c.fillRect(x0, Math.min(ye, ys), w, Math.abs(ys - ye));
+    const hl = (y, col, dash) => { c.strokeStyle = col; c.setLineDash(dash); c.beginPath(); c.moveTo(x0, y); c.lineTo(x0 + w, y); c.stroke(); };
+    hl(ye, 'rgba(209,212,220,.7)', [4, 3]); hl(y1, 'rgba(0,200,83,.7)', [2, 3]); hl(y2, 'rgba(0,200,83,.9)', []); hl(ys, 'rgba(255,23,68,.9)', []);
+    c.setLineDash([]);
+    if (k >= last - 1) {
+      const lab = (txt, y, col) => { c.fillStyle = col; c.fillText(txt, x0 + 3, y + (y < ye ? -6 : 6)); };
+      lab('TP2 ' + fmt(t.tp2, prec), y2, GREEN); lab('TP1 ' + fmt(t.tp1, prec), y1, 'rgba(0,200,83,.85)');
+      lab('SL ' + fmt(t.sl, prec), ys, RED); lab('ENTRY ' + fmt(t.entry, prec), ye + (t.side > 0 ? -12 : 12), 'rgba(209,212,220,.85)');
+    }
+    if (t.r != null) {
+      const txt = `${t.r >= 0 ? '+' : ''}${fmt(t.r, 2)}R${t.open ? ' (open)' : ''}`, tw = c.measureText(txt).width + 8;
+      const ty = Math.min(ye, y2, ys) - 9, tx = Math.min(x0 + w - tw, W - tw - 2);
+      c.fillStyle = 'rgba(19,23,34,.85)'; c.fillRect(tx, ty - 7, tw, 14);
+      c.fillStyle = t.r >= 0 ? GREEN : RED; c.fillText(txt, tx + 4, ty);
+    }
+  });
+  c.restore();
+}
+// signal alarms: a notification on every new LONG/SHORT
+function sigHit(a, st) {
+  if (!st || !st.t || st.t <= (a.last || 0)) return false;
+  a.last = st.t; a.lastSide = st.side;
+  const px = s => s === sym() && agg.length ? fmt(agg[agg.length - 1].c, a.d ?? prec) : '';
+  const msg = `${st.side > 0 ? 'LONG' : 'SHORT'}-signaal ${a.s} (${a.lab})${px(a.s) ? ' bij ' + px(a.s) : ''}`;
+  $('toastT').textContent = msg; $('toast').hidden = false;
+  beep();
+  try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
+  try { if (window.KoersApp) window.KoersApp.notify((st.side > 0 ? 'LONG ' : 'SHORT ') + a.s, msg); } catch (e) {}
+  return true;
+}
+function checkSigLive() {
+  if (!mayCheck()) return;
+  let hit = false;
+  for (const a of alarms) if (a.k === 'sig' && a.s === sym() && a.iv === S.iv) hit = sigHit(a, sigScan(agg, a.atr, a.mult)) || hit;
+  if (hit) { saveA(); renderAlarms(); }
+}
+async function restOHLC(s, interval, lim, end) {
+  for (const base of REST) {
+    try {
+      const j = await (await fetch(`${base}/api/v3/klines?symbol=${s}&interval=${interval}&limit=${lim}` + (end ? `&endTime=${end}` : ''))).json();
+      if (Array.isArray(j)) return j.map(k => ({t: k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4]}));
+    } catch (e) {}
+  }
+  return null;
+}
+// candles of any interval (custom intervals are built from 1s candles)
+async function candlesFor(s, iv, need) {
+  if (NATIVE[iv]) return await restOHLC(s, NATIVE[iv], Math.min(1000, need)) || [];
+  let rows = [], end = 0;
+  for (let pg = 0; pg < 8; pg++) {
+    const r = await restOHLC(s, '1s', 1000, end); if (!r || !r.length) break;
+    rows = r.concat(rows); end = r[0].t - 1;
+    if ((rows[rows.length - 1].t - rows[0].t) / 1000 / iv >= need) break;
+  }
+  const ms = iv * 1000, out = [];
+  for (const b of rows) {
+    const t = Math.floor(b.t / ms) * ms, a = out[out.length - 1];
+    if (a && a.t === t) { a.h = Math.max(a.h, b.h); a.l = Math.min(a.l, b.l); a.c = b.c; } else out.push({t, o: b.o, h: b.h, l: b.l, c: b.c});
+  }
+  return out;
+}
+window.candlesForTest = candlesFor; window.sigScanTest = sigScan; window.__sig = () => SIG; // used by the automated tests
+let sigBusy = false;
+async function checkSigRemote() {
+  if (sigBusy || !mayCheck()) return;
+  const todo = alarms.filter(a => a.k === 'sig' && !(a.s === sym() && a.iv === S.iv));
+  if (!todo.length) return;
+  sigBusy = true;
+  try {
+    let hit = false;
+    for (const a of todo) hit = sigHit(a, sigScan(await candlesFor(a.s, a.iv, a.atr * 6 + 50).catch(() => []), a.atr, a.mult)) || hit;
+    if (hit) { saveA(); renderAlarms(); }
+  } finally { sigBusy = false; }
+}
+setInterval(checkSigRemote, 15000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkSigRemote(); });
+
+// multi-timeframe table: trend (EMA 20/50) and RSI 14 per timeframe
+const MTF = [['1m', 60], ['5m', 300], ['15m', 900], ['1h', 3600], ['4h', 14400], ['1D', 86400]];
+let mtfData = null, mtfSym = '', mtfBusy = false;
+const mtfWide = () => S.mtfOpen ?? innerWidth >= 700;
+async function mtfLoad() {
+  if (!S.ind.mtf.on || mtfBusy || document.hidden) return;
+  mtfBusy = true;
+  const s = sym();
+  try {
+    const rows = await Promise.all(MTF.map(async ([lab, iv]) => {
+      const k = await restOHLC(s, NATIVE[iv], 120);
+      if (!k || k.length < 55) return {lab};
+      const e20 = ema(k, 20), e50 = ema(k, 50), c = k[k.length - 1].c, a = e20[e20.length - 1].value, b = e50[e50.length - 1].value;
+      const r = rsiCalc(k, 14);
+      return {lab, trend: a > b && c > b ? 1 : a < b && c < b ? -1 : 0, rsi: r.length ? r[r.length - 1].value : null};
+    }));
+    if (s === sym()) { mtfData = rows; mtfSym = s; mtfRender(); schedule(); }
+  } finally { mtfBusy = false; }
+}
+function volState() {
+  if (agg.length < 40) return null;
+  const at = atrArr(agg, 14), pct = [];
+  for (let i = 0; i < agg.length; i++) if (at[i] != null) pct.push(at[i] / agg[i].c);
+  const cur = pct[pct.length - 1], ref = pct.slice(-100).reduce((a, b) => a + b, 0) / Math.min(100, pct.length);
+  return cur < ref * 0.8 ? 'Laag' : cur > ref * 1.25 ? 'Hoog' : 'Normaal';
+}
+const tName = t => t == null ? '–' : t > 0 ? 'Bullish' : t < 0 ? 'Bearish' : 'Neutraal';
+const tCls = t => t > 0 ? 'bull' : t < 0 ? 'bear' : 'neu';
+function mtfRender() {
+  const show = S.ind.mtf.on && mtfWide() && S.tab === 'chartView';
+  $('mtf').hidden = !show;
+  if (!show) return;
+  const d = mtfSym === sym() && mtfData ? mtfData : MTF.map(([lab]) => ({lab}));
+  $('mtf').innerHTML = `<div class="vol">Volatiliteit: <b>${volState() || '–'}</b></div><table><tr><th>TF</th><th>Trend</th><th>RSI</th></tr>` +
+    d.map(r => `<tr><td>${r.lab}</td><td class="${tCls(r.trend)}">${tName(r.trend)}</td><td class="r">${r.rsi == null ? '–' : fmt(r.rsi, 1)}</td></tr>`).join('') + '</table>';
+}
+function mtfLegend() {
+  if (!S.ind.mtf.on || mtfWide()) return '';
+  const d = mtfSym === sym() && mtfData ? mtfData : null;
+  const cells = d ? d.map(r => `<span class="${tCls(r.trend)}"><b>${r.lab}</b>${r.trend == null ? '·' : r.trend > 0 ? '▲' : r.trend < 0 ? '▼' : '■'}</span>`).join(' ') : '<i>laden…</i>';
+  return `<div class="mtfl" title="Tik voor de tabel">${cells} <span><i>Vol</i> ${volState() || '–'}</span></div>`;
+}
+$('mtf').addEventListener('click', () => { S.mtfOpen = false; save(); mtfRender(); schedule(); });
+setInterval(mtfLoad, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) mtfLoad(); });
 
 // ---------- drawing tools ----------
 const dcv = $('dcv'), dctx = dcv.getContext('2d');
@@ -1162,11 +1477,13 @@ function drawAll() {
   $('dtools').style.top = Math.max(8, ps.height - 54) + 'px';
   $('dhint').style.top = Math.max(8, ps.height - 98) + 'px';
   const list = (draws[sym()] || []).slice();
-  if (!list.length && !tool && !dDirty) return; // nothing drawn: skip canvas work on every tick
-  dDirty = list.length > 0 || !!tool;
+  const sigOn = S.ind.st.on && SIG.trades.length > 0;
+  if (!list.length && !tool && !dDirty && !sigOn) return; // nothing drawn: skip canvas work on every tick
+  dDirty = list.length > 0 || !!tool || sigOn;
   dctx.setTransform(d, 0, 0, d, 0, 0);
   dctx.clearRect(0, 0, ps.width, ps.height);
   if (!agg.length) return;
+  drawSignals(ps);
   if (TWO(tool) && pend && hov) list.push({k: tool, a: pend, b: hov, c: dcolor, pre: 1});
   dctx.lineWidth = 2; dctx.font = '12px -apple-system,Segoe UI,Roboto,sans-serif';
   for (const g of list) {
