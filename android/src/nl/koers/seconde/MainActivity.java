@@ -94,33 +94,47 @@ public class MainActivity extends Activity {
         } catch (Exception e) { }
     }
 
+    /** Servers the page may fetch through the app (overridable in tests). */
+    static String[] ALLOWED = {"https://fapi.binance.com/", "https://api.bybit.com/", "https://api.binance.com/"};
+
+    /** {status, body}: status 0 when the address is not allowed or the server cannot be reached. */
+    static Object[] fetchAllowed(String url) {
+        boolean ok = false;
+        for (String a : ALLOWED) if (url != null && url.startsWith(a)) ok = true;
+        if (!ok) return new Object[]{0, null};
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(5000);
+            c.setReadTimeout(8000);
+            int code = c.getResponseCode();
+            InputStream in = code < 400 ? c.getInputStream() : c.getErrorStream();
+            String body = null;
+            if (in != null) {
+                ByteArrayOutputStream buf = new ByteArrayOutputStream();
+                byte[] b = new byte[8192];
+                int n;
+                while ((n = in.read(b)) > 0) buf.write(b, 0, n);
+                in.close();
+                body = buf.toString("UTF-8");
+            }
+            c.disconnect();
+            return new Object[]{code, body};
+        } catch (Exception e) { return new Object[]{0, null}; }
+    }
+
+    /** The JavaScript that hands the answer to the page. */
+    static String callbackJs(String id, Object[] r) {
+        String body = (String) r[1];
+        return "window.__ng&&window.__ng(" + JSONObject.quote(id) + "," + r[0] + "," + (body == null ? "null" : JSONObject.quote(body)) + ")";
+    }
+
     private class Bridge {
         /** Fetches market data for the Long/Short panel outside the WebView (the futures servers do not allow every web origin).
          *  Only the public Binance and Bybit market-data servers; the answer comes back via window.__ng(id, status, body). */
         @JavascriptInterface
         public void httpGet(final String id, final String url) {
             new Thread(new Runnable() { public void run() {
-                int code = 0;
-                String body = null;
-                if (url.startsWith("https://fapi.binance.com/") || url.startsWith("https://api.bybit.com/") || url.startsWith("https://api.binance.com/")) {
-                    try {
-                        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-                        c.setConnectTimeout(5000);
-                        c.setReadTimeout(8000);
-                        code = c.getResponseCode();
-                        InputStream in = code < 400 ? c.getInputStream() : c.getErrorStream();
-                        if (in != null) {
-                            ByteArrayOutputStream buf = new ByteArrayOutputStream();
-                            byte[] b = new byte[8192];
-                            int n;
-                            while ((n = in.read(b)) > 0) buf.write(b, 0, n);
-                            in.close();
-                            body = buf.toString("UTF-8");
-                        }
-                        c.disconnect();
-                    } catch (Exception e) { code = 0; body = null; }
-                }
-                final String js = "window.__ng&&window.__ng(" + JSONObject.quote(id) + "," + code + "," + (body == null ? "null" : JSONObject.quote(body)) + ")";
+                final String js = callbackJs(id, fetchAllowed(url));
                 runOnUiThread(new Runnable() { public void run() { if (web != null) web.evaluateJavascript(js, null); } });
             } }, "http").start();
         }

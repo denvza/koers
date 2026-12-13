@@ -36,6 +36,7 @@ section[hidden]{display:none}
 #legend span{margin-right:8px;white-space:nowrap}
 #legend i{font-style:normal;color:var(--mute)}
 #legend span.g{white-space:normal}
+#legend>div{width:fit-content;max-width:100%;background:rgba(19,23,34,.62);border-radius:4px;padding:0 5px;margin-left:-5px}
 #legend .mtfl{pointer-events:auto;cursor:pointer}
 #legend .mtfl b{font-weight:600;margin-right:2px}
 #mtf{position:absolute;z-index:3;top:8px;right:80px;background:rgba(19,23,34,.88);border:1px solid var(--line);border-radius:6px;font-size:11px;line-height:1.35;font-variant-numeric:tabular-nums;cursor:pointer}
@@ -119,6 +120,9 @@ h2{font-size:12px;color:var(--mute);font-weight:500;margin:18px 0 8px}
 #lsBody .idea.s{background:rgba(255,23,68,.1);border-left:3px solid #ff1744}
 #lsBody .idea b{font-size:15px}
 #lsBody .eur{color:var(--mute)}
+#lsBody .ib{display:flex;gap:6px;margin-top:8px}
+#lsBody .ib button{flex:1;height:38px;border-radius:6px;background:var(--line);font-size:13px}
+#lsBody .ib button.done{color:var(--up)}
 #lsBody .note{color:var(--mute);font-size:12px;margin-top:12px;line-height:1.45}
 #bell b{position:absolute;top:5px;right:3px;min-width:15px;height:15px;padding:0 3px;border-radius:8px;background:#f7a600;color:#131722;font-size:10px;line-height:15px;text-align:center}
 #bell b[hidden]{display:none}
@@ -145,9 +149,14 @@ h2{font-size:12px;color:var(--mute);font-weight:500;margin:18px 0 8px}
 .ghost{width:100%;height:44px;border-radius:8px;margin-top:10px;color:var(--mute)}
 .al{display:flex;align-items:center;gap:10px;min-height:48px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
 .al span{flex:1}.al.done span{color:var(--mute)}
+.al small{display:block;color:var(--mute);font-size:12px}
+#help details{border-bottom:1px solid var(--line);padding:10px 0}
+#help summary{cursor:pointer;font-weight:600}
+#help p{margin:8px 0 0;color:var(--mute);line-height:1.5}
 .al button{width:44px;height:44px;color:var(--mute);border-radius:6px;font-size:16px}
 #toast{position:fixed;left:8px;right:8px;top:8px;z-index:30;background:#f7a600;color:#131722;border-radius:10px;padding:12px 14px;font-weight:600;display:flex;gap:10px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.45);cursor:pointer}
 #toast[hidden]{display:none}
+#toastT{flex:1}#toastX{opacity:.6;font-size:15px;padding-left:4px}
 @media (prefers-reduced-motion:reduce){.row .p{transition:none}}
 #rngbar{display:flex;border-top:1px solid var(--line);flex:none}
 #rngbar #rng{flex:1;border-top:0;min-width:0}
@@ -218,7 +227,7 @@ body.fs #top,body.fs #tabs,body.fs #rngbar{display:none}
     <h2>Grafiektype</h2>
     <div class="seg" id="typeSeg"><button data-l="0">Kaarsen</button><button data-l="1">Lijn</button></div>
     <h2>Indicatoren</h2>
-    <p>MA, VWAP, Bollinger, RSI en MACD aan- of uitzetten. Kan ook via de <b>fx</b>-knop bovenin, of door op de indicatorregels in de grafiek te tikken.</p>
+    <p>MA, VWAP, Bollinger, RSI, MACD, Long/Short-signalen, trendlint en tijdframe-tabel aan- of uitzetten. Kan ook via de <b>fx</b>-knop bovenin, of door op de indicatorregels in de grafiek te tikken.</p>
     <div class="seg"><button id="mInd">Instellen</button><button id="mIndOff">Alles uit</button></div>
     <h2>Volume tonen</h2>
     <div class="seg" id="volSeg"><button data-v="1">Aan</button><button data-v="0">Uit</button></div>
@@ -227,6 +236,31 @@ body.fs #top,body.fs #tabs,body.fs #rngbar{display:none}
       <p>Alarmen worden ook bewaakt als de app dicht is. Zet batterijbesparing uit voor deze app, anders kan Android de bewaking stilleggen.</p>
       <button class="primary" id="batBtn">Batterijbesparing uitzetten</button>
       <p id="batState"></p>
+    </div>
+    <h2>Uitleg</h2>
+    <div id="help">
+      <details><summary>LONG/SHORT-pijlen en vakken</summary>
+        <p>Een groene <b>LONG</b>-pijl verschijnt als de trend omhoog omslaat, een rode <b>SHORT</b>-pijl als hij omlaag omslaat. Dit is de Supertrend-indicator, precies zoals TradingView hem berekent. Een signaal telt pas als de kaars gesloten is.</p>
+        <p>Het vak bij een signaal laat zien wat er met een trade gebeurd zou zijn: instap (stippellijn), stop-loss (rood vak) en de doelen TP1 en TP2 (groen vak). <b>R</b> is het risico: 1R is de afstand van instap tot stop-loss. +2R betekent twee keer zoveel winst als het risico. Linksboven staat de score van alle signalen in beeld.</p>
+      </details>
+      <details><summary>Trendlint en tijdframes</summary>
+        <p>De dikke lijn is een Hull-gemiddelde: groen als hij stijgt, rood als hij daalt. De dunne lijnen eromheen geven de normale beweging aan.</p>
+        <p>De tijdframe-tabel toont per tijdframe (1m tot 1D) of de trend Bullish of Bearish is, en de RSI. Tik erop om hem in of uit te klappen.</p>
+      </details>
+      <details><summary>Het L/S-paneel</summary>
+        <p><b>Long/short-ratio</b>: hoeveel accounts long staan tegenover short. <b>Funding rate</b>: positief betekent dat longs shorts betalen (veel mensen long). <b>Open interest</b>: hoeveel futures-contracten er openstaan. Stijgt dat samen met de prijs, dan komt er nieuw geld bij.</p>
+        <p><b>Bias</b> telt dit samen met de trend op 1h, 4h en 1D. Het <b>long-idee</b> ligt op de hoogste koers van de laatste 24 uur, het <b>short-idee</b> op de laagste, met een stop op 1,5 keer de gemiddelde uurbeweging. Met de knoppen zet je een alarm op zo'n niveau of toon je de niveaus in de grafiek.</p>
+      </details>
+      <details><summary>Alarmen</summary>
+        <p>Tik op het belletje. <b>Prijs</b>: een melding als de koers boven of onder een prijs komt. <b>RSI</b>: als de RSI een niveau passeert. <b>Signaal</b>: bij elk nieuw LONG- of SHORT-signaal. In de Android-app werken alarmen ook als de app dicht is.</p>
+      </details>
+      <details><summary>Paren zoals XRP/EUR</summary>
+        <p>Typ in de volglijst bijvoorbeeld <b>XRP/EUR</b>, <b>ETH/BTC</b> of <b>SOL/USDC</b>. Het paar blijft in zijn eigen valuta staan, naast de rest van je lijst.</p>
+      </details>
+      <details><summary>Zonder internet</summary>
+        <p>De laatste 6 grafieken die je bekeek worden onthouden. Zonder internet zie je die met de tijd erbij; zodra er weer verbinding is, worden ze bijgewerkt.</p>
+      </details>
+      <p><b>Geen financieel advies.</b> Signalen en ideeën zijn berekeningen op koersdata, geen voorspellingen.</p>
     </div>
     <h2>Over</h2>
     <p>Live crypto-koersen per seconde, gratis. Bron: openbare marktdata van Binance. Geen account nodig.</p>
@@ -298,7 +332,7 @@ body.fs #top,body.fs #tabs,body.fs #rngbar{display:none}
   <div id="ivErr"></div>
   <button class="ghost" id="ivClose">Sluiten</button>
 </div></div>
-<div id="toast" hidden role="alert"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M10 2.5a5 5 0 0 0-5 5v3.2L3.5 14h13L15 10.7V7.5a5 5 0 0 0-5-5zM8 16.5a2 2 0 0 0 4 0"/></svg><span id="toastT"></span></div>
+<div id="toast" hidden role="alert"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M10 2.5a5 5 0 0 0-5 5v3.2L3.5 14h13L15 10.7V7.5a5 5 0 0 0-5-5zM8 16.5a2 2 0 0 0 4 0"/></svg><span id="toastT"></span><b id="toastX" aria-hidden="true">✕</b></div>
 <script>/*LWC*/</script>
 <script>
 {
@@ -334,7 +368,7 @@ const BASECOINS = COINS.slice();
 // a watchlist entry is [coin, name] (follows the list currency) or [coin, name, quote] (a fixed pair such as XRP/EUR)
 const rebuildCoins = () => { COINS = BASECOINS.concat(MYCOINS.filter(c => c[2] || !BASECOINS.some(b => b[0] === c[0]))); };
 rebuildCoins();
-if (!COINS.some(c => c[0] === S.coin)) S.coin = 'BTC';
+if (!COINS.some(c => c[0] === S.coin)) { S.coin = 'BTC'; S.quote = S.lq === 'EUR' ? 'EUR' : 'USDT'; }
 const QUOTES = ['FDUSD', 'USDT', 'USDC', 'EUR', 'TRY', 'BRL', 'JPY', 'BTC', 'ETH', 'BNB'];
 if (!QUOTES.includes(S.quote)) S.quote = 'USDT';
 if (S.lq !== 'USDT' && S.lq !== 'EUR') S.lq = S.quote === 'EUR' ? 'EUR' : 'USDT';
@@ -413,27 +447,63 @@ async function getK(end, lim = 1000) {
 let status = {cls:'', text:'Verbinden…'};
 function setStatus(cls, text) { status = {cls, text}; $('conn').textContent = 'Verbinding: ' + text; schedule(); }
 
+// ---------- remembered charts: the last 6 charts open instantly, also without internet ----------
+const CACHE_KEY = 'kps-cache', CACHE_N = 6, CACHE_BARS = 1000;
+const cacheId = () => sym() + '|' + baseSec(S.iv);
+function cacheAll() { try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || '[]'); return Array.isArray(c) ? c : []; } catch (e) { return []; } }
+let barsId = ''; // chart the bars belong to, set once they come from Binance (a chart read from the cache is never stored again)
+function cacheSave() {
+  if (!barsId || bars.length < 20) return;
+  const id = barsId, all = cacheAll().filter(c => c.id !== id);
+  all.unshift({id, at: Date.now(), prec, tickKnown, bars: bars.slice(-CACHE_BARS).map(b => [b.t, b.o, b.h, b.l, b.c, b.v, b.n])});
+  for (let n = CACHE_N; n > 0; n--) { try { localStorage.setItem(CACHE_KEY, JSON.stringify(all.slice(0, n))); return; } catch (e) {} } // full storage: keep fewer charts
+}
+function cacheGet() {
+  const c = cacheAll().find(c => c.id === cacheId());
+  if (!c || !Array.isArray(c.bars) || !c.bars.length || Date.now() - c.at > 7 * 864e5) return null;
+  return {at: c.at, prec: c.prec, tickKnown: c.tickKnown, bars: c.bars.map(([t, o, h, l, c, v, n]) => ({t, o, h, l, c, v, n}))};
+}
+const when = t => Date.now() - t < 12 * 3600e3 ? hms(t).slice(0, 5) : new Date(t).toLocaleString('nl-NL', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
+setInterval(cacheSave, 60000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) cacheSave(); });
+addEventListener('pagehide', cacheSave);
+
 async function load() {
+  cacheSave(); // remember the chart we are leaving
+  barsId = '';
   const g = ++gen;
+  if (typeof lsDraw === 'function') { lsDraw(); if (S.lsShow && (!LSD || LSD.coin !== S.coin)) setTimeout(lsLoad, 1500); }
   if (ws) { ws.onclose = null; ws.close(); ws = null; }
   bars = []; retry = 0; hoverT = null; tickKnown = false; wsLive = false;
   loadTick(g);
   setAll(false);
   syncUi(); renderAlarms(); schedule();
   setStatus('', 'Geschiedenis laden…');
+  const cached = cacheGet();
+  if (cached) {
+    bars = cached.bars;
+    if (cached.tickKnown && !tickKnown) { prec = cached.prec; applyPrec(); } else setPrecision();
+    setAll(false); showSpan();
+    setStatus('bad', `Bewaarde koers van ${when(cached.at)} – bijwerken…`);
+  }
   for (let i = 0; ; i++) {
     let first = null;
     try { first = await getK(); } catch (e) {
-      if (g === gen) setStatus('bad', `${sym()} bestaat niet op Binance` + (S.quote === 'EUR' ? ' (probeer USDT in het menu)' : ''));
+      if (g !== gen) return;
+      if (cached) { // the pair is gone (delisted): do not keep showing its old chart
+        bars = []; setAll(false);
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify(cacheAll().filter(c => c.id.split('|')[0] !== sym()))); } catch (err) {}
+      }
+      setStatus('bad', `${sym()} bestaat niet op Binance` + (S.quote === 'EUR' ? ' (probeer USDT in het menu)' : ''));
       return;
     }
     if (g !== gen) return;
-    if (first) { bars = first; setPrecision(); setAll(false); showSpan(); break; }
+    if (first) { bars = first; barsId = cacheId(); setPrecision(); setAll(false); showSpan(); cacheSave(); break; }
     const wait = Math.min(2000 * 2 ** i, 20000);
-    setStatus('bad', `Geen verbinding – opnieuw over ${Math.round(wait / 1000)} s`);
+    setStatus('bad', `Geen verbinding${cached ? ` – je ziet de koers van ${when(cached.at)}` : ''} – opnieuw over ${Math.round(wait / 1000)} s`);
     await waitOnline(wait);
     if (g !== gen) return;
-    setStatus('', 'Geschiedenis laden…');
+    setStatus(cached ? 'bad' : '', cached ? `Bewaarde koers van ${when(cached.at)} – bijwerken…` : 'Geschiedenis laden…');
   }
   schedule();
   connect(g);
@@ -767,7 +837,7 @@ function syncNative() {
   alarms = j;
   try { localStorage.setItem('kps-alarms', JSON.stringify(alarms)); } catch (e) {}
   renderAlarms(); listConnect();
-  if (fresh.length) { const a = fresh[fresh.length - 1]; $('toastT').textContent = `${aText(a)} gekomen (om ${hms(a.fired)})`; $('toast').hidden = false; }
+  if (fresh.length) { const a = fresh[fresh.length - 1]; showToast(`${aText(a)} gekomen (om ${hms(a.fired)})`); }
 }
 if (NA) { setInterval(syncNative, 2000); document.addEventListener('visibilitychange', syncNative); }
 const aText = a => a.k === 'sig'
@@ -776,7 +846,7 @@ const aText = a => a.k === 'sig'
   ? `${a.s} RSI ${a.len} (${a.lab}) is ${a.up ? 'boven' : 'onder'} ${fmt(a.p, Number.isInteger(a.p) ? 0 : 1)}`
   : `${a.s} is ${a.up ? 'boven' : 'onder'} ${fmt(a.p, a.d)}`;
 const lines = [];
-const nowPrice = s => s === sym() && agg.length ? agg[agg.length - 1].c : tick[s] ? tick[s].c : null;
+const nowPrice = s => s === sym() && agg.length && barsId ? agg[agg.length - 1].c : tick[s] ? tick[s].c : null;
 const parseP = v => { v = String(v).replace(/\s/g, ''); if (v.includes(',')) v = v.replace(/\./g, '').replace(',', '.'); return parseFloat(v); };
 const inP = p => p.toFixed(prec).replace('.', ',');
 
@@ -788,6 +858,15 @@ function drawAlarmLines() {
     for (const ser of [candle, area])
       lines.push([ser, ser.createPriceLine({price: a.p, color: '#f7a600', lineWidth: 1, lineStyle: LC.LineStyle.Dashed, axisLabelVisible: true, title: 'Alarm'})]);
 }
+// how far the price still has to go to a price alarm
+function aDist(a) {
+  if (a.fired || a.k) return '';
+  const p = nowPrice(a.s);
+  if (p == null) return '';
+  const d = (a.p - p) / p * 100;
+  return `nu ${fmt(p, a.d)} · nog ${d >= 0 ? '+' : ''}${fmt(d, Math.abs(d) < 1 ? 2 : 1)}%`;
+}
+setInterval(() => { if (!$('sheet').hidden) alarms.forEach((a, i) => { const e = $('ad' + i); if (e) e.textContent = aDist(a); }); }, 1000);
 function renderAlarms() {
   const n = alarms.filter(a => !a.fired).length;
   $('bellN').textContent = n; $('bellN').hidden = !n;
@@ -795,7 +874,7 @@ function renderAlarms() {
   const p = nowPrice(sym());
   $('aNow').textContent = p == null ? '–' : fmt(p, prec);
   $('aList').innerHTML = alarms.length
-    ? alarms.map((a, i) => `<div class="al${a.fired ? ' done' : ''}"><span>${aText(a)}${a.fired ? ' · afgegaan om ' + hms(a.fired) : ''}</span><button data-i="${i}" aria-label="Alarm verwijderen">✕</button></div>`).join('')
+    ? alarms.map((a, i) => `<div class="al${a.fired ? ' done' : ''}"><span>${aText(a)}${a.fired ? ' · afgegaan om ' + hms(a.fired) : ''}<small id="ad${i}">${aDist(a)}</small></span><button data-i="${i}" aria-label="Alarm verwijderen">✕</button></div>`).join('')
     : '<p style="color:var(--mute);margin:6px 0">Nog geen alarmen.</p>';
   drawAlarmLines();
 }
@@ -820,7 +899,7 @@ function checkAlarms(s, price) {
 }
 function fire(a, price) {
   const msg = `${aText(a)} gekomen (nu ${a.k === 'rsi' ? fmt(price, 1) : fmt(price, a.d)})`;
-  $('toastT').textContent = msg; $('toast').hidden = false;
+  showToast(msg);
   beep();
   try { if (navigator.vibrate) navigator.vibrate([400, 150, 400]); } catch (e) {}
   try { if (window.KoersApp) window.KoersApp.notify((a.k === 'rsi' ? 'RSI-alarm ' : 'Prijsalarm ') + a.s, msg); } catch (e) {}
@@ -857,19 +936,26 @@ function openSheet() {
 $('bell').addEventListener('click', openSheet);
 $('aClose').addEventListener('click', () => { $('sheet').hidden = true; });
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) $('sheet').hidden = true; });
-$('toast').addEventListener('click', () => { $('toast').hidden = true; });
+let toastTimer = 0;
+// a message at the top; ms = hide by itself after that time (for messages that come back often)
+function showToast(msg, ms) {
+  $('toastT').textContent = msg; $('toast').hidden = false;
+  clearTimeout(toastTimer); if (ms) toastTimer = setTimeout(() => { $('toast').hidden = true; }, ms);
+}
+$('toast').addEventListener('click', () => { $('toast').hidden = true; clearTimeout(toastTimer); });
 document.querySelector('.steps').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const base = parseP($('aPrice').value) || nowPrice(sym());
   if (base) $('aPrice').value = inP(base * (1 + +b.dataset.p / 100));
 });
 $('aAdd').addEventListener('click', () => {
+  if ((aMode === 's' || aMode === 'r') && !barsId) { $('aErr').textContent = 'Even wachten tot de koers is bijgewerkt.'; return; }
   if (aMode === 's') {
     const I = S.ind.st;
     if (alarms.some(a => a.k === 'sig' && a.s === sym() && a.iv === S.iv)) { $('aErr').textContent = 'Er is al een signaal-alarm voor deze munt en dit interval.'; return; }
     const st = sigScan(agg, I.atr, I.mult);
     if (!st) { $('aErr').textContent = 'Er zijn nog te weinig kaarsen. Probeer het zo opnieuw.'; return; }
-    alarms.push({k: 'sig', s: sym(), iv: S.iv, lab: ivLabel(S.iv), atr: I.atr, mult: I.mult, last: st.t, lastSide: st.side, d: prec, at: Date.now()});
+    alarms.push({k: 'sig', v: SIG_V, s: sym(), iv: S.iv, lab: ivLabel(S.iv), atr: I.atr, mult: I.mult, last: st.t, lastSide: st.side, d: prec, at: Date.now()});
     saveA(); renderAlarms(); listConnect();
     $('aErr').textContent = '';
     try { if (window.KoersApp) window.KoersApp.askNotify(); } catch (e) {}
@@ -909,7 +995,7 @@ function rsiHit(a, r) {
 }
 const mayCheck = () => !(NA && document.visibilityState !== 'visible'); // in the background the service checks
 function checkRsiLive() {
-  if (!mayCheck()) return;
+  if (!mayCheck() || !barsId) return; // never on a remembered chart that is not refreshed yet
   let hit = false;
   for (const a of alarms) if (a.k === 'rsi' && !a.fired && a.s === sym() && a.iv === S.iv) hit = rsiHit(a, rsiNow(a.len)) || hit;
   if (hit) { saveA(); renderAlarms(); }
@@ -988,8 +1074,14 @@ const bbL = chart.addSeries(LC.LineSeries, bbOpt);
 let rsiS = null, macdL = null, macdSg = null, macdH = null, oscKey = '';
 const IKEYS = ['ma1', 'ma2', 'vwap', 'rsi', 'bbU', 'bbM', 'bbL', 'macd', 'sig', 'hist', 'ribM', 'ribU', 'ribL'];
 let IV = {};
-const IVmap = {};
-for (const k of IKEYS) { IV[k] = []; IVmap[k] = new Map(); }
+for (const k of IKEYS) IV[k] = [];
+// index of the point at time ts in a series (sorted by time), or -1; binary search instead of rebuilding lookup tables every tick
+function ivIdx(arr, ts) {
+  let lo = 0, hi = arr.length - 1;
+  while (lo <= hi) { const m = (lo + hi) >> 1, t = arr[m].time; if (t === ts) return m; if (t < ts) lo = m + 1; else hi = m - 1; }
+  return -1;
+}
+const ivAt = (k, ts) => { const i = ivIdx(IV[k], ts); return i < 0 ? undefined : IV[k][i].value; };
 
 function sma(src, n) {
   const out = []; let sum = 0;
@@ -1078,7 +1170,6 @@ function indCalc() {
     bbU: bb[0], bbM: bb[1], bbL: bb[2], macd: mc[0], sig: mc[1], hist: mc[2]};
   [IV.ribM, IV.ribU, IV.ribL] = ribCalc();
   sigCalc();
-  for (const k in IV) { IVmap[k].clear(); for (const p of IV[k]) IVmap[k].set(p.time, p.value); }
 }
 function ensureOsc() {
   const key = (S.ind.rsi.on ? 'r' : '') + (S.ind.macd.on ? 'm' : '');
@@ -1128,7 +1219,7 @@ function indLive() {
 }
 function indLegend(t) {
   const I = S.ind, ts = tsec(t), parts = [];
-  const v = k => IVmap[k].get(ts);
+  const v = k => ivAt(k, ts);
   if (I.ma1.on) parts.push(`<span><i style="color:#f7a600">${I.ma1.type} ${I.ma1.len}</i> ${v('ma1') == null ? '–' : fmt(v('ma1'), prec)}</span>`);
   if (I.ma2.on) parts.push(`<span><i style="color:#e040fb">${I.ma2.type} ${I.ma2.len}</i> ${v('ma2') == null ? '–' : fmt(v('ma2'), prec)}</span>`);
   if (I.vwap.on) parts.push(`<span><i style="color:#00bcd4">VWAP</i> ${v('vwap') == null ? '–' : fmt(v('vwap'), prec)}</span>`);
@@ -1220,28 +1311,33 @@ function atrArr(src, n) {
   }
   return out;
 }
-// Supertrend: dir +1 (up) / -1 (down) and the trailing line, per candle
+// Supertrend: dir +1 (up) / -1 (down) and the trailing line, per candle.
+// Same as TradingView's ta.supertrend (pine_supertrend in the Pine Script reference): the bands only tighten while the previous close
+// stays inside them, and a flip is checked against the band of the current candle.
 function supertrend(src, n, m) {
   const atr = atrArr(src, n), N = src.length, dir = new Array(N).fill(0), line = new Array(N).fill(null);
-  let fu = null, fd = null, d = 1;
+  let lo = null, hi = null, d = 0;
   for (let i = 0; i < N; i++) {
     if (atr[i] == null) continue;
-    const b = src[i], hl2 = (b.h + b.l) / 2, up = hl2 - m * atr[i], dn = hl2 + m * atr[i], pc = i ? src[i - 1].c : b.c;
-    const nfu = fu != null && pc > fu ? Math.max(up, fu) : up;
-    const nfd = fd != null && pc < fd ? Math.min(dn, fd) : dn;
-    if (fu == null) d = b.c >= hl2 ? 1 : -1;
-    else if (d === -1 && b.c > fd) d = 1;
-    else if (d === 1 && b.c < fu) d = -1;
-    fu = nfu; fd = nfd;
-    dir[i] = d; line[i] = d === 1 ? fu : fd;
+    const b = src[i], hl2 = (b.h + b.l) / 2, pc = i ? src[i - 1].c : b.c, plo = lo ?? 0, phi = hi ?? 0;
+    const l = hl2 - m * atr[i] > plo || pc < plo ? hl2 - m * atr[i] : plo;
+    const u = hl2 + m * atr[i] < phi || pc > phi ? hl2 + m * atr[i] : phi;
+    if (lo == null) d = -1; // first candle with an ATR: TradingView starts in a downtrend
+    else if (d === -1) d = b.c > u ? 1 : -1;
+    else d = b.c < l ? -1 : 1;
+    lo = l; hi = u;
+    dir[i] = d; line[i] = d === 1 ? l : u;
   }
   return {dir, line};
 }
 // latest signal (direction change) on a closed candle: {t, side}
+// A Supertrend over a limited window always starts in one direction, so its first flip can be an artefact of where the window
+// begins. A flip only counts when a second run that starts k candles later finds the same flip at the same candle.
 function sigScan(src, n, m) {
   if (src.length < n + 3) return null;
-  const {dir} = supertrend(src, n, m);
-  for (let i = src.length - 2; i > 0; i--) if (dir[i] && dir[i - 1] && dir[i] !== dir[i - 1]) return {t: src[i].t, side: dir[i]};
+  const k = Math.min(n * 3, Math.floor(src.length / 3)), A = supertrend(src, n, m).dir, B = supertrend(src.slice(k), n, m).dir;
+  for (let i = src.length - 2; i > k + n; i--)
+    if (A[i] && A[i - 1] && A[i] !== A[i - 1]) return B[i - k] === A[i] && B[i - k - 1] === A[i - 1] ? {t: src[i].t, side: A[i]} : {t: 0, side: 0};
   return {t: 0, side: 0};
 }
 function sigCalc() {
@@ -1293,7 +1389,7 @@ function wmaA(x, n) {
   return out;
 }
 function hmaA(cl, n) {
-  const h = Math.max(2, Math.round(n / 2)), q = Math.max(2, Math.round(Math.sqrt(n)));
+  const h = Math.max(2, Math.floor(n / 2)), q = Math.max(2, Math.floor(Math.sqrt(n))); // as TradingView: floor(n/2), floor(sqrt(n))
   const a = wmaA(cl, h), b = wmaA(cl, n), out = new Array(cl.length).fill(null);
   if (cl.length < n) return out;
   const diff = []; for (let i = n - 1; i < cl.length; i++) diff.push(2 * a[i] - b[i]);
@@ -1318,7 +1414,7 @@ function ribCalc() {
 function sigLegend(ts) {
   const I = S.ind, parts = [];
   if (I.rib.on) {
-    const v = IVmap.ribM.get(ts), arr = IV.ribM, i = arr.findIndex(p => p.time === ts), up = i > 0 ? arr[i].value >= arr[i - 1].value : null;
+    const arr = IV.ribM, i = ivIdx(arr, ts), v = i < 0 ? undefined : arr[i].value, up = i > 0 ? arr[i].value >= arr[i - 1].value : null;
     parts.push(`<span><i style="color:${up === false ? RED : GREEN}">Trend ${I.rib.len}</i> ${v == null ? '–' : fmt(v, prec) + (up == null ? '' : up ? ' ▲' : ' ▼')}</span>`);
   }
   if (I.st.on) {
@@ -1361,19 +1457,21 @@ function drawSignals(ps) {
   c.restore();
 }
 // signal alarms: a notification on every new LONG/SHORT
+const SIG_V = 2; // version of the signal formula (2 = TradingView's ta.supertrend)
 function sigHit(a, st) {
+  if (st && a.v !== SIG_V) { a.v = SIG_V; if (st.t) { a.last = Math.max(a.last || 0, st.t); a.lastSide = st.side; } return true; } // after an update: no message for an old signal
   if (!st || !st.t || st.t <= (a.last || 0)) return false;
   a.last = st.t; a.lastSide = st.side;
   const px = s => s === sym() && agg.length ? fmt(agg[agg.length - 1].c, a.d ?? prec) : '';
   const msg = `${st.side > 0 ? 'LONG' : 'SHORT'}-signaal ${a.s} (${a.lab})${px(a.s) ? ' bij ' + px(a.s) : ''}`;
-  $('toastT').textContent = msg; $('toast').hidden = false;
+  showToast(msg, 15000);
   beep();
   try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
   try { if (window.KoersApp) window.KoersApp.notify((st.side > 0 ? 'LONG ' : 'SHORT ') + a.s, msg); } catch (e) {}
   return true;
 }
 function checkSigLive() {
-  if (!mayCheck()) return;
+  if (!mayCheck() || !barsId) return; // never on a remembered chart that is not refreshed yet
   let hit = false;
   for (const a of alarms) if (a.k === 'sig' && a.s === sym() && a.iv === S.iv) hit = sigHit(a, sigScan(agg, a.atr, a.mult)) || hit;
   if (hit) { saveA(); renderAlarms(); }
@@ -1403,7 +1501,7 @@ async function candlesFor(s, iv, need) {
   }
   return out;
 }
-window.candlesForTest = candlesFor; window.sigScanTest = sigScan; window.__sig = () => SIG; // used by the automated tests
+window.candlesForTest = candlesFor; window.sigScanTest = sigScan; window.__sig = () => SIG; window.__iv = () => IV; window.__calc = {supertrend, atrArr, hmaA}; // used by the automated tests
 let sigBusy = false;
 async function checkSigRemote() {
   if (sigBusy || !mayCheck()) return;
@@ -1438,8 +1536,15 @@ async function mtfLoad() {
     if (s === sym()) { mtfData = rows; mtfSym = s; mtfRender(); schedule(); }
   } finally { mtfBusy = false; }
 }
+let volKey = '', volVal = null;
 function volState() {
   if (agg.length < 40) return null;
+  const L = agg[agg.length - 1], key = agg.length + '|' + L.t + '|' + L.c + '|' + agg[0].t;
+  if (key === volKey) return volVal;
+  volKey = key; volVal = volCalc();
+  return volVal;
+}
+function volCalc() {
   const at = atrArr(agg, 14), pct = [];
   for (let i = 0; i < agg.length; i++) if (at[i] != null) pct.push(at[i] / agg[i].c);
   const cur = pct[pct.length - 1], ref = pct.slice(-100).reduce((a, b) => a + b, 0) / Math.min(100, pct.length);
@@ -1555,10 +1660,10 @@ function lsAnalyse(tf, k1h, pos) {
   const long = {lvl: hi, stop: hi - 1.5 * at, hit: cur > hi}, short = {lvl: lo, stop: lo + 1.5 * at, hit: cur < lo};
   return {score: sc, bias, why, cur, pch, oiCh, long, short, atr: at};
 }
-let lsBusy = false, lsTimer = 0;
+let lsBusy = false, lsAgain = false, lsTimer = 0;
 async function lsLoad() {
-  if (lsBusy) return;
-  lsBusy = true;
+  if (lsBusy) { lsAgain = true; return; } // a coin switch while loading: load again when this one is done
+  lsBusy = true; lsAgain = false;
   const b = S.coin, us = b + 'USDT';
   $('lsTitle').textContent = `Long/Short ${b}`;
   try {
@@ -1569,7 +1674,7 @@ async function lsLoad() {
     const A = lsAnalyse(tf, k1h, pos);
     window.__ls = {A, pos, eur};
     lsRender(b, tf, A, pos, eur);
-  } finally { lsBusy = false; }
+  } finally { lsBusy = false; if (lsAgain) setTimeout(lsLoad, 0); }
 }
 function lsRender(b, tf, A, pos, eur) {
   const d = Math.max(2, Math.min(10, 2 - Math.floor(Math.log10(A.cur)) + 2)), $f = v => '$' + fmt(v, d), ef = v => eur ? '€' + fmt(v * eur, d) : '€ –';
@@ -1595,15 +1700,47 @@ function lsRender(b, tf, A, pos, eur) {
     <div class="why">${A.why.length ? A.why.join(' · ') : 'geen duidelijke richting'}</div>
     <h4>Long-idee</h4><div class="idea l">Long boven ${both(A.long.lvl)}${A.long.hit ? ' <span class="bull">(nu al erboven)</span>' : ''}<br>Stop onder ${both(A.long.stop)} <span class="eur">· risico ${risk(A.long)}</span></div>
     <h4>Short-idee</h4><div class="idea s">Short onder ${both(A.short.lvl)}${A.short.hit ? ' <span class="bear">(nu al eronder)</span>' : ''}<br>Stop boven ${both(A.short.stop)} <span class="eur">· risico ${risk(A.short)}</span></div>
+    <div class="ib"><button class="lsAl" data-p="${A.long.lvl}" data-d="${d}">🔔 Alarm op long-niveau</button><button class="lsAl" data-p="${A.short.lvl}" data-d="${d}">🔔 Alarm op short-niveau</button></div>
+    <div class="ib"><button id="lsShow">${S.lsShow ? '✓ Niveaus staan in de grafiek' : 'Toon niveaus in de grafiek'}</button></div>
     <div class="note">Nu ${both(A.cur)} (${pct(A.pch)} in 24u). Long/short-niveau = hoogste/laagste koers van de laatste 24 uur (1u-kaarsen); stop = 1,5 × de gemiddelde 1u-beweging (ATR) aan de andere kant. $ = USDT${eur ? `, € via EUR/USDT (1 € = $${fmt(1 / eur, 4)})` : ''}.<br><b>Geen financieel advies.</b> Dit is een rekensom op koersdata, geen voorspelling.</div>`;
   $('lsTime').textContent = `Bijgewerkt ${hms(Date.now())} · vernieuwt elke 30 seconden`;
+  LSD = {coin: b, A, eur}; lsDraw();
 }
+// long/short levels as lines in the chart (in the chart's currency: $, or € via the EUR rate)
+let LSD = null, lsLines = [];
+function lsDraw() {
+  for (const [ser, l] of lsLines.splice(0)) try { ser.removePriceLine(l); } catch (e) {}
+  if (!S.lsShow || !LSD || LSD.coin !== S.coin) return;
+  const f = ['USDT', 'USDC', 'FDUSD'].includes(S.quote) ? 1 : S.quote === 'EUR' && LSD.eur ? LSD.eur : null;
+  if (!f) return;
+  const A = LSD.A, L = LC.LineStyle;
+  for (const ser of [candle, area]) for (const [price, color, style, title] of [[A.long.lvl, GREEN, L.Solid, 'Long boven'], [A.long.stop, GREEN, L.Dashed, 'Stop long'],
+      [A.short.lvl, RED, L.Solid, 'Short onder'], [A.short.stop, RED, L.Dashed, 'Stop short']])
+    lsLines.push([ser, ser.createPriceLine({price: price * f, color, lineWidth: 1, lineStyle: style, axisLabelVisible: true, title})]);
+}
+$('lsBody').addEventListener('click', e => {
+  const al = e.target.closest('.lsAl');
+  if (al) {
+    // the levels are in USDT, so the alarm watches the coin's USDT pair, whatever pair the chart shows
+    const s = S.coin + 'USDT', d = +al.dataset.d, p = +(+al.dataset.p).toFixed(d), now = tick[s] ? tick[s].c : S.quote === 'USDT' && agg.length ? agg[agg.length - 1].c : LSD && LSD.coin === S.coin ? LSD.A.cur : null;
+    if (alarms.some(a => !a.k && !a.fired && a.s === s && a.p === p)) { al.textContent = '✓ Dit alarm staat al'; al.classList.add('done'); return; }
+    if (now == null || p === now) { al.textContent = 'Nog geen koers, probeer zo opnieuw'; return; }
+    alarms.push({s, p, up: p > now, d, at: Date.now()});
+    saveA(); renderAlarms(); listConnect();
+    try { if (window.KoersApp) window.KoersApp.askNotify(); } catch (err) {}
+    al.textContent = `✓ Alarm ${p > now ? 'boven' : 'onder'} $${fmt(p, d)}`; al.classList.add('done');
+    return;
+  }
+  if (e.target.closest('#lsShow')) { S.lsShow = !S.lsShow; save(); lsDraw(); e.target.closest('#lsShow').textContent = S.lsShow ? '✓ Niveaus staan in de grafiek' : 'Toon niveaus in de grafiek'; }
+});
+// keep the lines in the chart up to date while the panel is closed
+setInterval(() => { if (S.lsShow && !document.hidden && $('lsSheet').hidden) lsLoad(); }, 120000);
 const lsOpen = () => { $('lsSheet').hidden = false; $('lsBody').innerHTML = ''; $('lsTime').textContent = 'Laden…'; lsLoad(); clearInterval(lsTimer); lsTimer = setInterval(() => { if ($('lsSheet').hidden) clearInterval(lsTimer); else if (!document.hidden) lsLoad(); }, 30000); };
 $('lsBtn').addEventListener('click', lsOpen);
 $('lsRefresh').addEventListener('click', lsLoad);
 $('lsClose').addEventListener('click', () => { $('lsSheet').hidden = true; });
 $('lsSheet').addEventListener('click', e => { if (e.target === $('lsSheet')) $('lsSheet').hidden = true; });
-window.lsAnalyseTest = lsAnalyse;
+window.lsAnalyseTest = lsAnalyse; window.__lsLines = () => lsLines.map(([s, l]) => l.options().price);
 
 // ---------- drawing tools ----------
 const dcv = $('dcv'), dctx = dcv.getContext('2d');
@@ -1816,7 +1953,7 @@ $('find').addEventListener('submit', async e => {
   if (parts.length >= 2 && !QUOTES.includes(parts[1])) { findMsg(`${parts[1]} als valuta kan niet. Kies uit: ${QUOTES.join(', ')}.`); return; }
   if (parts.length >= 2) tries.push([parts[0], parts[1]]);
   else {
-    const w = parts.join(''), q = QUOTES.find(q => w.endsWith(q) && w.length > q.length + 1);
+    const w = parts.join(''), q = QUOTES.find(q => w.endsWith(q) && w.length > q.length);
     if (q) tries.push([w.slice(0, -q.length), q]);
     tries.push([w, null]);
   }
@@ -1849,7 +1986,7 @@ $('find').addEventListener('submit', async e => {
   const row = $('list').querySelector(`[data-c="${c}"][data-q="${q || S.lq}"]`); if (row) row.scrollIntoView({block: 'center'});
 });
 $('quoteSeg').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b || b.dataset.q === S.quote) return;
+  const b = e.target.closest('button'); if (!b || (b.dataset.q === S.lq && b.dataset.q === S.quote)) return;
   S.lq = S.quote = b.dataset.q; save(); load(); renderList(); listConnect();
 });
 $('typeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.line = b.dataset.l === '1'; save(); syncUi(); applyType(); } });

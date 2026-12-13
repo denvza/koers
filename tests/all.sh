@@ -24,4 +24,10 @@ t "MACD/Bollinger panelen" timeout 200 node legacy/t11b.js
 t "Long/Short-signalen, trendlint, tijdframe-tabel, signaal-alarm" timeout 300 node sig.js
 t "Long/Short-paneel: trend/RSI, positionering, bias, long- en short-idee ($ en €)" timeout 400 node ls.js
 t "losse paren in de volglijst (XRP/EUR, XRP/BTC, SOL/USDC)" timeout 200 node pairs.js
+t "onthouden grafieken: direct zichtbaar, ook offline" timeout 300 node cache.js
+t "alarmlijst met afstand, uitleg in menu" timeout 120 node extras.js
+t "reviewfixes: geen dubbele signalen, oude alarmen stil, geen alarm op bewaarde koers, paren" timeout 300 node review.js
+t "uren open: 14.400 kaarsen, werk per seconde op trage telefoon" timeout 200 node soak.js
+t "Android: RSI, signalen en futures-ophalen gelijk aan de app (Java)" bash java/run.sh
+if command -v python3 >/dev/null; then t "indicatoren gelijk aan pandas-ta en TradingView-formule" bash reference/run.sh; fi
 echo -e "$report"; echo "GESLAAGD $pass, MISLUKT $fail"; [ $fail -eq 0 ]

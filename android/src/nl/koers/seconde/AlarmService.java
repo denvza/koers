@@ -123,6 +123,13 @@ public class AlarmService extends Service {
                 if ("sig".equals(o.optString("k"))) {
                     // signal alarms stay active: they notify on every new LONG or SHORT
                     double[] st = sig.get(sigKey(o));
+                    if (st != null && o.optInt("v", 1) < 2) {
+                        // first check after the update to TradingView's formula: only record the latest signal, no message
+                        o.put("v", 2);
+                        if (st[0] > 0) { o.put("last", (long) Math.max(st[0], o.optDouble("last", 0))); o.put("lastSide", (int) st[1]); }
+                        changed = true;
+                        continue;
+                    }
                     if (st == null || st[0] <= o.optDouble("last", 0)) continue;
                     o.put("last", (long) st[0]);
                     o.put("lastSide", (int) st[1]);
@@ -187,10 +194,18 @@ public class AlarmService extends Service {
     /** Latest Supertrend flip on a closed candle: {time, +1 long / -1 short}; {0, 0} if none; null without data. Same as sigScan in the app. */
     static double[] sigFor(String sym, int iv, int n, double m) {
         List<double[]> src = candles(sym, iv, n * 6 + 50);
+        return sigScan(src, n, m);
+    }
+
+    /** As sigScan in the app: a flip only counts when a second run that starts k candles later finds it at the same candle
+     *  (the first flip of a limited window can be an artefact of where the window begins). */
+    static double[] sigScan(List<double[]> src, int n, double m) {
         if (src == null || src.size() < n + 3) return null;
-        int[] dir = supertrend(src, n, m);
-        for (int i = src.size() - 2; i > 0; i--)
-            if (dir[i] != 0 && dir[i - 1] != 0 && dir[i] != dir[i - 1]) return new double[]{src.get(i)[0], dir[i]};
+        int k = Math.min(n * 3, src.size() / 3);
+        int[] A = supertrend(src, n, m), B = supertrend(src.subList(k, src.size()), n, m);
+        for (int i = src.size() - 2; i > k + n; i--)
+            if (A[i] != 0 && A[i - 1] != 0 && A[i] != A[i - 1])
+                return B[i - k] == A[i] && B[i - k - 1] == A[i - 1] ? new double[]{src.get(i)[0], A[i]} : new double[]{0, 0};
         return new double[]{0, 0};
     }
 
@@ -207,18 +222,20 @@ public class AlarmService extends Service {
             else { a = (a * (n - 1) + tr) / n; atr[i] = a; has[i] = true; }
         }
         int[] dir = new int[N];
-        Double fu = null, fd = null;
-        int d = 1;
+        // same as TradingView's ta.supertrend and the app (see supertrend() in app.html)
+        Double lo = null, hi = null;
+        int d = 0;
         for (int i = 0; i < N; i++) {
             if (!has[i]) continue;
             double[] b = src.get(i);
-            double hl2 = (b[2] + b[3]) / 2, up = hl2 - m * atr[i], dn = hl2 + m * atr[i], pc = i > 0 ? src.get(i - 1)[1] : b[1];
-            double nfu = fu != null && pc > fu ? Math.max(up, fu) : up;
-            double nfd = fd != null && pc < fd ? Math.min(dn, fd) : dn;
-            if (fu == null) d = b[1] >= hl2 ? 1 : -1;
-            else if (d == -1 && b[1] > fd) d = 1;
-            else if (d == 1 && b[1] < fu) d = -1;
-            fu = nfu; fd = nfd;
+            double hl2 = (b[2] + b[3]) / 2, pc = i > 0 ? src.get(i - 1)[1] : b[1];
+            double plo = lo == null ? 0 : lo, phi = hi == null ? 0 : hi;
+            double l = hl2 - m * atr[i] > plo || pc < plo ? hl2 - m * atr[i] : plo;
+            double u = hl2 + m * atr[i] < phi || pc > phi ? hl2 + m * atr[i] : phi;
+            if (lo == null) d = -1;
+            else if (d == -1) d = b[1] > u ? 1 : -1;
+            else d = b[1] < l ? -1 : 1;
+            lo = l; hi = u;
             dir[i] = d;
         }
         return dir;

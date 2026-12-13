@@ -62,6 +62,31 @@ const NATIVE = `window.KoersApp = {getAlarms(){return null}, setAlarms(){}, noti
       return {overlap: n.right > ch.left + 1 && n.bottom > ch.top + 1, iv: iv.right <= ivs.right + 1 && iv.width > 30, last: r('mode').right <= innerWidth}; });
     ok(!r.overlap && r.iv && r.last, `header ${w}x${h} ${c}EUR ` + JSON.stringify(r)); await ctx.close();
   }
+  // alarm buttons and levels in the chart
+  { const ctx = await b.newContext({viewport: {width: 412, height: 915}, isMobile: true, hasTouch: true}); const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+    await ctx.route('https://koers.app/**', r => r.fulfill({path: require('url').fileURLToPath(KPS_URL), contentType: 'text/html'}));
+    await p.addInitScript(`(${mockInit})();if(!localStorage.getItem('kps'))localStorage.setItem('kps', JSON.stringify({coin:'XRP',quote:'USDT',iv:60,range:9000,tab:'chartView'}))`);
+    await p.goto('https://koers.app/'); await p.waitForTimeout(2500);
+    await p.tap('#lsBtn'); await p.waitForFunction(() => document.getElementById('lsTime').textContent.startsWith('Bijgewerkt'));
+    const L = await p.evaluate(() => window.__ls.A);
+    await p.tap('.lsAl >> nth=0'); await p.waitForTimeout(200);
+    let al = await p.evaluate(() => JSON.parse(localStorage.getItem('kps-alarms')));
+    ok(al.length === 1 && al[0].s === 'XRPUSDT' && Math.abs(al[0].p - L.long.lvl) < 1e-9 && al[0].up === L.long.lvl > L.cur, 'alarm on the long level ' + JSON.stringify(al[0]) + ' ' + await p.textContent('.lsAl >> nth=0'));
+    await p.tap('#lsRefresh'); await p.waitForTimeout(800); await p.tap('.lsAl >> nth=0'); await p.waitForTimeout(200);
+    ok(/staat al/.test(await p.textContent('.lsAl >> nth=0')) && (await p.evaluate(() => JSON.parse(localStorage.getItem('kps-alarms')).length)) === 1, 'no double alarm');
+    await p.tap('.lsAl >> nth=1'); await p.waitForTimeout(200);
+    al = await p.evaluate(() => JSON.parse(localStorage.getItem('kps-alarms'))); ok(al.length === 2 && al[1].up === false, 'alarm on the short level (below the price)');
+    await p.tap('#lsShow'); await p.waitForTimeout(200);
+    let ln = await p.evaluate(() => __lsLines()); ok(ln.length === 8 && Math.abs(ln[0] - L.long.lvl) < 1e-9, 'four levels drawn (candles + line) ' + ln.slice(0, 4));
+    await p.tap('#lsClose'); await p.screenshot({path: 'shots/ls-lines.png'});
+    // other pairs: EUR converts, BTC pair draws nothing, other coin reloads its own levels
+    await p.evaluate(() => { const s = JSON.parse(localStorage.kps); s.quote = 'EUR'; localStorage.kps = JSON.stringify(s); }); await p.reload(); await p.waitForTimeout(5000);
+    ln = await p.evaluate(() => __lsLines()); ok(ln.length === 8 && Math.abs(ln[0] / L.long.lvl - 0.95) < 0.01, 'XRP/EUR: levels in euro ' + ln[0]);
+    await p.tap('#tabs [data-tab="listView"]'); await p.tap('#list .row[data-c="BTC"]'); await p.waitForTimeout(5000);
+    ln = await p.evaluate(() => __lsLines()); ok(ln.length === 8 && ln[0] > 50000, 'other coin: its own levels ' + ln[0]);
+    await p.evaluate(() => { const s = JSON.parse(localStorage.kps); s.coin = 'XRP'; s.quote = 'BTC'; localStorage.kps = JSON.stringify(s); }); await p.reload(); await p.waitForTimeout(5000);
+    ok((await p.evaluate(() => __lsLines())).length === 0, 'XRP/BTC: no lines (levels are in $)');
+    ok(errs.length === 0, 'no errors ' + errs.join(';')); await ctx.close(); }
   // pure bias logic
   { const ctx = await b.newContext(); const p = await ctx.newPage(); await p.addInitScript(`(${mockInit})()`); await p.goto(KPS_URL); await p.waitForTimeout(1500);
     const r = await p.evaluate(() => {
