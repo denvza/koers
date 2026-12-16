@@ -21,5 +21,15 @@ const {chromium} = require('playwright'); const mockInit = require('./mock.js');
   const n = await p.locator('#help details').count(); ok(n === 6, n + ' explanations in the menu');
   await p.tap('#help summary >> nth=0'); await p.waitForTimeout(200);
   ok(/Supertrend/.test(await p.innerText('#help details >> nth=0')), 'explanation opens');
+  // the menu is longer than the screen: it must scroll, with the tab bar staying at the bottom (also on a small phone)
+  for (const [w, h] of [[412, 915], [412, 780], [360, 640]]) {
+    await p.setViewportSize({width: w, height: h}); await p.waitForTimeout(300);
+    for (const tab of ['menuView', 'listView', 'chartView']) {
+      await p.tap(`#tabs [data-tab="${tab}"]`); await p.waitForTimeout(200);
+      const r = await p.evaluate(tab => { const v = document.getElementById(tab); for (const e of [v, ...v.querySelectorAll("*")]) if (e.scrollHeight > e.clientHeight) e.scrollTop = 1e6; const t = document.getElementById('tabs').getBoundingClientRect();
+        const last = [...v.querySelectorAll('details,button,p')].pop(); return {tb: t.bottom, ih: innerHeight, lb: last ? last.getBoundingClientRect().bottom : 0, tt: t.top}; }, tab);
+      ok(r.tb <= r.ih + 1 && r.lb <= r.tt + 1, `${w}x${h} ${tab}: tab bar on screen (${r.tb}/${r.ih}) and the end reachable (${Math.round(r.lb)} < ${r.tt})`);
+    }
+  }
   ok(errs.length === 0, 'no errors ' + errs.join(';'));
   console.log('TOTAL FAILS', fails); await b.close(); })();
