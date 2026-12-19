@@ -11,6 +11,7 @@ tests/legacy/*.png
 tests/java/cls/
 tests/java/json.jar
 tests/java/*.out
+tests/java/*.raw
 tests/reference/venv
 tests/reference/ref.json
 tests/reference/ref.out

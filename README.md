@@ -2,11 +2,11 @@
 
 Gratis Android-app (en losse webpagina) die crypto-koersen **per seconde** laat zien, met kaarsengrafieken, indicatoren, tekentools en alarmen die ook werken als de app dicht is.
 
-- Live koersdata van de openbare marktdata van Binance (geen account of API-sleutel nodig)
+- Live koersdata van de openbare marktdata van **Binance** of **Bitvavo** (kies in het menu; geen account of API-sleutel nodig)
 - Grafieken met [TradingView Lightweight Charts™](https://github.com/tradingview/lightweight-charts) (Apache 2.0)
 - Eén HTML-bestand voor de hele app; de Android-app is daar een dun omhulsel omheen
 
-> Dit project is niet verbonden aan TradingView of Binance. Geen beleggingsadvies.
+> Dit project is niet verbonden aan TradingView, Binance of Bitvavo. Geen beleggingsadvies.
 
 ## Functies
 
@@ -48,6 +48,14 @@ Gratis Android-app (en losse webpagina) die crypto-koersen **per seconde** laat 
 
 **Volglijst**
 - 14 bekende munten, en elke andere munt die op Binance in USDT of EUR verhandeld wordt is toe te voegen
+- Bron Bitvavo (Nederlandse beurs): de lijst toont de euro-markten (of USDC); paren uit beide beurzen kunnen naast elkaar in de lijst staan, en elk paar blijft bij zijn eigen beurs
+
+**Bitvavo als bron**
+- Bitvavo kent geen kaarsen per seconde: die worden opgebouwd uit de losse transacties (live via de stream); een seconde zonder transactie is een vlakke kaars, zodat de grafiek elke seconde doorloopt
+- Minuutkaarsen en groter komen van Bitvavo; minuten zonder handel (die Bitvavo weglaat) worden aangevuld; 3 minuten wordt gebouwd uit 1 minuut
+- Volglijst via de 24-uursticker die Bitvavo elke seconde stuurt; is de stream geblokkeerd, dan vraagt de app de koersen op
+- Prijs-, RSI- en signaal-alarmen werken ook op Bitvavo-paren, ook op de achtergrond in Android (zelfde berekening als in de app)
+- Het L/S-paneel gebruikt altijd Binance Futures (Bitvavo heeft geen futures)
 - Standaardlijst in USDT of EUR, plus losse paren zoals XRP/EUR, XRP/BTC of SOL/USDC (typ `XRP/EUR`, `XRP EUR` of `XRPEUR`). Valuta's: USDT, USDC, FDUSD, EUR, TRY, BRL, JPY, BTC, ETH, BNB
 
 **Betrouwbaarheid**
@@ -64,7 +72,7 @@ Gratis Android-app (en losse webpagina) die crypto-koersen **per seconde** laat 
 | `web/vendor/` | Lightweight Charts v5.3.0 (standalone build) en de licentie daarvan |
 | `android/` | Android-omhulsel: `MainActivity` (WebView), `AlarmService` (alarmen op de achtergrond), `Notifs` (meldingen), iconen |
 | `scripts/` | Bouwscripts |
-| `tests/` | Automatische tests met een nagebootste Binance |
+| `tests/` | Automatische tests met een nagebootste Binance en Bitvavo |
 
 ## Bouwen
 
@@ -117,7 +125,9 @@ Wat er getest wordt:
 - Long/Short-paneel met 8 munten en situaties (ook PEPE/SHIB met 1000-contract, munt zonder futures, Binance Futures of beide servers geblokkeerd, offline, via de Android-koppeling) en smalle schermen tot 320 px
 - Indicatoren (EMA, SMA, RSI, Bollinger, MACD, ATR, Hull MA) gelijk aan pandas-ta, en de Supertrend gelijk aan de TradingView-formule (`tests/reference/run.sh`)
 - Uren open: 14.400 kaarsen in het geheugen blijft licht genoeg voor een trage telefoon (`tests/soak.js`), en een duurtest van 45 minuten met wisselen, wegvallende verbinding en offline (`tests/endurance.js`) houdt geheugen en verbindingen stabiel
-- De Android-dienst berekent RSI en signalen precies hetzelfde als de app (`tests/java/run.sh`)
+- De Android-dienst berekent RSI en signalen precies hetzelfde als de app (`tests/java/run.sh`), ook voor Bitvavo-paren (seconden uit transacties, ontbrekende minuten, 3m, week)
+- Bitvavo als bron: grafiek per seconde uit transacties, intervallen zonder gaten, volglijst, zoeken, alarmen, gemengde lijst, geblokkeerde stream, onbekend paar (`tests/bv.js`)
+- Alle schermen en panelen op 5 schermformaten (`tests/layout.js`), en een geblokkeerde live-verbinding (`tests/wsblock.js`)
 - Geen herhaalde signalen in een meeschuivend venster, oude signaal-alarmen blijven stil na de formule-update, geen alarm op een bewaarde koers, verdwenen paren, korte muntnamen zoals T (`tests/review.js`)
 
 Niet automatisch getest: de echte Android-meldingen, de achtergronddienst en volledig scherm op een telefoon.
@@ -125,4 +135,4 @@ Niet automatisch getest: de echte Android-meldingen, de achtergronddienst en vol
 ## Licenties
 
 - TradingView Lightweight Charts™: Apache License 2.0, zie `web/vendor/LICENSE-lightweight-charts.txt`. Het TradingView-logo in de grafiek blijft staan, zoals de licentie vraagt.
-- Koersdata: openbare marktdata-API van Binance; zie de gebruiksvoorwaarden van Binance.
+- Koersdata: openbare marktdata-API's van Binance en Bitvavo; zie hun gebruiksvoorwaarden.

@@ -27,6 +27,13 @@ import org.json.JSONObject;
 public class AlarmService extends Service {
     static final int ID = 42;
     static String[] HOSTS = {"https://api.binance.com", "https://data-api.binance.vision"};
+    /** Second source: Bitvavo. Its pairs have a dash (XRP-EUR), Binance pairs do not (XRPEUR). */
+    static String BV = "https://api.bitvavo.com/v2";
+    static final int MAXB = 14400;
+    private static final int[] BVN = {60, 300, 900, 1800, 3600, 7200, 14400, 43200, 86400, 604800};
+    private static final String[] BVN_S = {"1m", "5m", "15m", "30m", "1h", "2h", "4h", "12h", "1d", "1W"};
+    static boolean isBv(String s) { return s.indexOf('-') >= 0; }
+    static long now() { String f = System.getenv("FIXED_NOW"); return f != null ? Long.parseLong(f) : System.currentTimeMillis(); }
     private long lastRsi;
     private volatile boolean running;
     private Thread worker;
@@ -294,6 +301,7 @@ public class AlarmService extends Service {
 
     /** [openTime, close, high, low] per candle, oldest first. */
     static List<double[]> klines(String sym, String interval, int limit, long end) {
+        if (isBv(sym)) return bvOHLC(sym, interval, limit, end);
         String body = get("/api/v3/klines?symbol=" + sym + "&interval=" + interval + "&limit=" + limit + (end > 0 ? "&endTime=" + end : ""));
         if (body == null) return null;
         try {
@@ -304,6 +312,97 @@ public class AlarmService extends Service {
                 out.add(new double[]{k.getLong(0), Double.parseDouble(k.getString(4)), Double.parseDouble(k.getString(2)), Double.parseDouble(k.getString(3))});
             }
             return out;
+        } catch (Exception e) { return null; }
+    }
+
+    // ---------- Bitvavo: the same candles as bvBars / bvOHLC in the app ----------
+    private static String bvName(int sec) { for (int i = 0; i < BVN.length; i++) if (BVN[i] == sec) return BVN_S[i]; return null; }
+    private static int secOf(String interval) {
+        if (interval.equals("1s")) return 1;
+        for (int i = 0; i < NAT_S.length; i++) if (NAT_S[i].equals(interval)) return NAT[i];
+        return 0;
+    }
+    private static List<double[]> tail(List<double[]> r, int n) { return r.size() > n ? new ArrayList<double[]>(r.subList(r.size() - n, r.size())) : r; }
+    private static void fillTo(List<double[]> out, double t, long ms) {
+        double[] a = out.get(out.size() - 1);
+        for (double x = a[0] + ms; x <= t; x += ms) out.add(new double[]{x, a[1], a[1], a[1]});
+    }
+    static List<double[]> bvOHLC(String s, String interval, int lim, long end) {
+        int sec = secOf(interval);
+        if (sec == 0) return null;
+        int base = sec == 1 ? 1 : bvName(sec) != null ? sec : 60;
+        List<double[]> rows = bvBars(s, base, base == sec ? lim : lim * sec / 60, end);
+        if (rows == null) return null;
+        return tail(base == sec ? rows : aggregate(rows, sec), lim);
+    }
+    static List<double[]> bvBars(String s, int base, int lim, long end) {
+        long until = end > 0 ? end - 1 : now();
+        try {
+            if (base >= 60) {
+                String body = bvGet("/" + s + "/candles?interval=" + bvName(base) + "&limit=" + Math.min(1440, Math.max(lim, 2)) + (end > 0 ? "&end=" + end : ""));
+                if (body == null) return null;
+                JSONArray j = new JSONArray(body);
+                long ms = base * 1000L;
+                List<double[]> out = new ArrayList<double[]>();
+                for (int i = j.length() - 1; i >= 0; i--) {
+                    JSONArray k = j.getJSONArray(i);
+                    double t = k.getLong(0);
+                    if (!out.isEmpty() && ms <= 86400000L) fillTo(out, t - ms, ms);
+                    out.add(new double[]{t, Double.parseDouble(k.getString(4)), Double.parseDouble(k.getString(2)), Double.parseDouble(k.getString(3))});
+                }
+                if (!out.isEmpty() && end <= 0 && ms <= 86400000L) fillTo(out, Math.floor(until / (double) ms) * ms, ms);
+                return out;
+            }
+            String body = bvGet("/" + s + "/trades?limit=1000" + (end > 0 ? "&start=" + (end - 86399000L) + "&end=" + end : ""));
+            if (body == null) return null;
+            JSONArray j = new JSONArray(body);
+            if (j.length() == 0) {
+                if (end > 0) return new ArrayList<double[]>();
+                String pb = bvGet("/ticker/price?market=" + s);
+                if (pb == null) return null;
+                double p = Double.parseDouble(new JSONObject(pb).getString("price"));
+                List<double[]> one = new ArrayList<double[]>();
+                one.add(new double[]{Math.floor(until / 1000.0) * 1000, p, p, p});
+                return one;
+            }
+            return bvSecs(j, until, Math.min(MAXB, lim == 1000 ? MAXB : lim));
+        } catch (Exception e) { return null; }
+    }
+    /** Trades (newest first) to 1-second candles [t, close, high, low], every second filled, at most `keep` seconds. */
+    static List<double[]> bvSecs(JSONArray j, long until, int keep) throws Exception {
+        List<double[]> out = new ArrayList<double[]>();
+        int n = j.length();
+        double first = Math.floor(j.getJSONObject(n - 1).getLong("timestamp") / 1000.0) * 1000;
+        double from = Math.max(first, Math.floor(until / 1000.0) * 1000 - (keep - 1) * 1000.0);
+        Double last = null;
+        for (int i = n - 1; i >= 0; i--) {
+            JSONObject x = j.getJSONObject(i);
+            double t = Math.floor(x.getLong("timestamp") / 1000.0) * 1000, p = Double.parseDouble(x.getString("price"));
+            if (t < from) { last = p; continue; }
+            if (out.isEmpty() && last != null && t > from) out.add(new double[]{from, last, last, last});
+            double[] a = out.isEmpty() ? null : out.get(out.size() - 1);
+            if (a != null && a[0] == t) { a[2] = Math.max(a[2], p); a[3] = Math.min(a[3], p); a[1] = p; continue; }
+            if (a != null) fillTo(out, t - 1000, 1000);
+            out.add(new double[]{t, p, p, p});
+        }
+        if (out.isEmpty() && last != null) out.add(new double[]{from, last, last, last});
+        if (!out.isEmpty()) fillTo(out, Math.floor(until / 1000.0) * 1000, 1000);
+        return out;
+    }
+    static String bvGet(String path) {
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(BV + path).openConnection();
+            c.setConnectTimeout(4000);
+            c.setReadTimeout(6000);
+            if (c.getResponseCode() != 200) { c.disconnect(); return null; }
+            InputStream in = c.getInputStream();
+            ByteArrayOutputStream buf = new ByteArrayOutputStream();
+            byte[] b = new byte[8192];
+            int n;
+            while ((n = in.read(b)) > 0) buf.write(b, 0, n);
+            in.close();
+            c.disconnect();
+            return buf.toString("UTF-8");
         } catch (Exception e) { return null; }
     }
 
@@ -331,11 +430,18 @@ public class AlarmService extends Service {
         return String.format(new Locale("nl", "NL"), "%,." + d + "f", v);
     }
 
-    private static Map<String, Double> fetch(Set<String> syms) {
+    static Map<String, Double> fetch(Set<String> syms) {
         Map<String, Double> out = new HashMap<String, Double>();
         StringBuilder q = new StringBuilder("[");
-        for (String s : syms) { if (q.length() > 1) q.append(','); q.append('"').append(s).append('"'); }
+        for (String s : syms) {
+            if (isBv(s)) {
+                try { String b = bvGet("/ticker/price?market=" + s); if (b != null) out.put(s, Double.parseDouble(new JSONObject(b).getString("price"))); } catch (Exception e) { }
+                continue;
+            }
+            if (q.length() > 1) q.append(','); q.append('"').append(s).append('"');
+        }
         q.append(']');
+        if (q.length() == 2) return out;
         for (String host : HOSTS) {
             try {
                 URL url = new URL(host + "/api/v3/ticker/price?symbols=" + URLEncoder.encode(q.toString(), "UTF-8"));

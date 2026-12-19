@@ -17,7 +17,7 @@ const V = {P:{width:412,height:915}, L:{width:915,height:412}};
       await p.locator(closeSel).scrollIntoViewIfNeeded(); const v = await vis(closeSel);
       if (v !== 'ok') issues.push(`${o} ${name}: close button ${v}`);
       if (r.h > r.ih) issues.push(`${o} ${name}: panel taller than screen`);
-      await p.tap(closeSel); await p.waitForTimeout(150);
+      await p.tap(closeSel); await p.waitForFunction(s => document.querySelector(s).hidden, sheet, {timeout: 3000}).catch(() => {}); // closing recalculates indicators: wait for it, not a fixed time
       if (!(await p.evaluate(s => document.querySelector(s).hidden, sheet))) issues.push(`${o} ${name}: did not close`);
     };
     await p.tap('#ivBtn'); await p.waitForTimeout(200); await fits('#ivSheet', '#ivClose', 'interval').catch(e => issues.push(o+' interval '+e.message.split('\n')[0]));

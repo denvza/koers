@@ -28,6 +28,7 @@ t "onthouden grafieken: direct zichtbaar, ook offline" timeout 300 node cache.js
 t "alarmlijst met afstand, uitleg in menu" timeout 120 node extras.js
 t "reviewfixes: geen dubbele signalen, oude alarmen stil, geen alarm op bewaarde koers, paren" timeout 300 node review.js
 t "alle schermen en panelen op 5 schermformaten (klein, groot, liggend, tablet)" timeout 600 node layout.js
+t "Bitvavo als tweede bron: grafiek per seconde, intervallen, volglijst, zoeken, alarmen, gemengde lijst" timeout 300 node bv.js
 t "live-verbinding geblokkeerd: volglijst en prijsalarmen werken toch" timeout 200 node wsblock.js
 t "uren open: 14.400 kaarsen, werk per seconde op trage telefoon" timeout 200 node soak.js
 t "Android: RSI, signalen en futures-ophalen gelijk aan de app (Java)" bash java/run.sh

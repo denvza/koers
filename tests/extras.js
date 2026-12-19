@@ -18,7 +18,7 @@ const {chromium} = require('playwright'); const mockInit = require('./mock.js');
   ok(d2 !== d1[0], 'distance updates live: ' + d2);
   await p.screenshot({path: 'shots/alarm-dist.png'});
   await p.tap('#aClose'); await p.tap('#tabs [data-tab="menuView"]');
-  const n = await p.locator('#help details').count(); ok(n === 6, n + ' explanations in the menu');
+  const n = await p.locator('#help details').count(); ok(n === 7, n + ' explanations in the menu');
   await p.tap('#help summary >> nth=0'); await p.waitForTimeout(200);
   ok(/Supertrend/.test(await p.innerText('#help details >> nth=0')), 'explanation opens');
   // the menu is longer than the screen: it must scroll, with the tab bar staying at the bottom (also on a small phone)

@@ -222,9 +222,12 @@ body.fs #top,body.fs #tabs,body.fs #rngbar{display:none}
     <div id="list"></div>
   </section>
   <section id="menuView" hidden>
+    <h2>Bron</h2>
+    <p>Waar de koersen vandaan komen. Bitvavo is de Nederlandse beurs met koersen in euro; Binance heeft meer munten en echte kaarsen per seconde.</p>
+    <div class="seg" id="srcSeg"><button data-x="bn">Binance</button><button data-x="bv">Bitvavo</button></div>
     <h2>Valuta</h2>
     <p>Voor de standaardlijst. Een los paar zoals XRP/EUR of ETH/BTC voeg je toe in de volglijst.</p>
-    <div class="seg" id="quoteSeg"><button data-q="USDT">USDT</button><button data-q="EUR">EUR</button></div>
+    <div class="seg" id="quoteSeg"></div>
     <h2>Grafiektype</h2>
     <div class="seg" id="typeSeg"><button data-l="0">Kaarsen</button><button data-l="1">Lijn</button></div>
     <h2>Indicatoren</h2>
@@ -258,13 +261,16 @@ body.fs #top,body.fs #tabs,body.fs #rngbar{display:none}
       <details><summary>Paren zoals XRP/EUR</summary>
         <p>Typ in de volglijst bijvoorbeeld <b>XRP/EUR</b>, <b>ETH/BTC</b> of <b>SOL/USDC</b>. Het paar blijft in zijn eigen valuta staan, naast de rest van je lijst.</p>
       </details>
+      <details><summary>Binance of Bitvavo</summary>
+        <p>Kies bij <b>Bron</b> waar de koersen vandaan komen. <b>Bitvavo</b> is de Nederlandse beurs: koersen in euro (of USDC), zoals je ze daar ziet als je handelt. <b>Binance</b> heeft meer munten en meer handel. Bitvavo kent geen kaarsen per seconde: de app bouwt die uit de losse transacties. Een seconde zonder transactie wordt een vlakke kaars, dus bij rustige munten zie je vaak een vlakke lijn. Een paar dat je toevoegt, blijft bij zijn eigen beurs, ook als je de bron wisselt. Het L/S-paneel gebruikt altijd Binance Futures: Bitvavo heeft geen futures.</p>
+      </details>
       <details><summary>Zonder internet</summary>
         <p>De laatste 6 grafieken die je bekeek worden onthouden. Zonder internet zie je die met de tijd erbij; zodra er weer verbinding is, worden ze bijgewerkt.</p>
       </details>
       <p><b>Geen financieel advies.</b> Signalen en ideeën zijn berekeningen op koersdata, geen voorspellingen.</p>
     </div>
     <h2>Over</h2>
-    <p>Live crypto-koersen per seconde, gratis. Bron: openbare marktdata van Binance. Geen account nodig.</p>
+    <p>Live crypto-koersen per seconde, gratis. Bron: openbare marktdata van Binance of Bitvavo (kies in het menu). Geen account nodig.</p>
     <p>Grafiek: slepen om terug te kijken, knijpen of scrollen om te zoomen, lang drukken voor het dradenkruis.</p>
     <p>Grafieken gemaakt met <a href="https://www.tradingview.com/" style="color:var(--blue)">TradingView</a> Lightweight Charts™ (Apache 2.0).</p>
     <p id="conn"></p>
@@ -345,7 +351,9 @@ const IV_GROUPS = [['Seconden',[1,5,10,15,30,45]],['Minuten',[60,180,300,900,180
 const FAV = [1,5,15,30,60,300];
 const RANGES = [[300,'5m'],[900,'15m'],[1800,'30m'],[3600,'1u'],[7200,'2u'],[14400,'4u'],[43200,'12u'],[86400,'1D'],[259200,'3D'],[604800,'1W'],[2592000,'1M'],[7776000,'3M'],[31536000,'1J']];
 const native = iv => iv >= 60 && !!NATIVE[iv];
-const baseSec = iv => native(iv) ? iv : 1;
+// Bitvavo has fewer candle sizes (no 1s, 3m): seconds are built from its trades, 3m from 1m candles
+const BVN = {60:'1m',300:'5m',900:'15m',1800:'30m',3600:'1h',7200:'2h',14400:'4h',43200:'12h',86400:'1d',604800:'1W'};
+const baseSec = iv => S.src === 'bv' ? (BVN[iv] ? iv : iv >= 60 && iv % 60 === 0 ? 60 : 1) : native(iv) ? iv : 1;
 const ivOk = iv => Number.isInteger(iv) && ((iv >= 1 && iv <= 299) || native(iv));
 const ivLabel = iv => iv < 60 || (iv < 3600 && iv % 60) ? iv + 's' : iv < 3600 ? iv / 60 + 'm' : iv < 86400 ? iv / 3600 + 'u' : iv < 604800 ? iv / 86400 + 'D' : '1W';
 const rangesFor = iv => RANGES.filter(([r]) => r / iv >= 10 && r / iv <= 5000 && r / baseSec(iv) <= MAXB);
@@ -356,6 +364,63 @@ function fixRange() {
 }
 const REST = ['https://api.binance.com','https://data-api.binance.vision'];
 const WSS = ['wss://stream.binance.com:9443','wss://data-stream.binance.vision'];
+// second source: Bitvavo (Dutch exchange, euro markets). Its pairs are written with a dash (XRP-EUR), Binance pairs without (XRPEUR)
+const BV = 'https://api.bitvavo.com/v2', BVWS = 'wss://ws.bitvavo.com/v2/';
+const isBv = s => s.includes('-');
+const EXN = {bn: 'Binance', bv: 'Bitvavo'};
+const pairOf = (c, q, src) => src === 'bv' ? c + '-' + q : c + q;
+const bvJson = async path => { const r = await fetch(BV + path); return r.json(); };
+const fillTo = (out, t, ms) => { const a = out[out.length - 1]; for (let x = a.t + ms; x <= t; x += ms) out.push({t: x, o: a.c, h: a.c, l: a.c, c: a.c, v: 0, n: a.n == null ? undefined : 0}); };
+// Bitvavo candles (newest first, minutes without trades left out) -> oldest first, empty periods filled with flat candles
+function bvRows(j, ms, until) {
+  const out = [];
+  for (const k of j.slice().reverse()) {
+    const b = {t: k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5]};
+    if (out.length && ms <= 86400000) fillTo(out, b.t - ms, ms);
+    out.push(b);
+  }
+  if (out.length && until && ms <= 86400000) fillTo(out, Math.floor(until / ms) * ms, ms);
+  return out;
+}
+// Bitvavo trades (newest first) -> 1-second candles, every second filled (no trade: flat candle), at most `keep` seconds
+function bvSecs(trades, until, keep) {
+  const out = [], tr = trades.slice().reverse(), from = Math.max(tr.length ? Math.floor(tr[0].timestamp / 1000) * 1000 : until, Math.floor(until / 1000) * 1000 - (keep - 1) * 1000);
+  let last = null;
+  for (const x of tr) {
+    const t = Math.floor(x.timestamp / 1000) * 1000, p = +x.price;
+    if (t < from) { last = p; continue; }
+    if (!out.length && last != null && t > from) out.push({t: from, o: last, h: last, l: last, c: last, v: 0, n: 0});
+    const a = out[out.length - 1];
+    if (a && a.t === t) { a.h = Math.max(a.h, p); a.l = Math.min(a.l, p); a.c = p; a.v += +x.amount; a.n++; continue; }
+    if (a) fillTo(out, t - 1000, 1000);
+    out.push({t, o: p, h: p, l: p, c: p, v: +x.amount, n: 1});
+  }
+  if (!out.length && last != null) out.push({t: from, o: last, h: last, l: last, c: last, v: 0, n: 0});
+  if (out.length) fillTo(out, Math.floor(until / 1000) * 1000, 1000);
+  return out;
+}
+// candles from Bitvavo for a base size in seconds; end = only older than this time. Throws 'symbol' for an unknown pair
+async function bvBars(s, base, lim, end) {
+  const until = end ? end - 1 : Date.now(), chk = j => { if (j && j.errorCode) { if (/market/.test(j.error || '')) throw new Error('symbol'); return null; } return Array.isArray(j) ? j : null; };
+  if (base >= 60) {
+    const j = chk(await bvJson(`/${s}/candles?interval=${BVN[base]}&limit=${Math.min(1440, Math.max(lim, 2))}` + (end ? `&end=${end}` : '')));
+    return j && bvRows(j, base * 1000, end ? null : until);
+  }
+  const j = chk(await bvJson(`/${s}/trades?limit=1000` + (end ? `&start=${end - 86399000}&end=${end}` : '')));
+  if (!j) return null;
+  if (end && !j.length) return [];
+  if (!j.length) { const p = chk(await bvJson(`/ticker/price?market=${s}`)); return p ? bvSecs([{timestamp: until, price: p.price, amount: '0'}], until, 1).map(b => ({...b, n: 0})) : null; }
+  return bvSecs(j, until, Math.min(MAXB, lim === 1000 ? MAXB : lim));
+}
+// candles of a Binance interval name ('1s', '1m', '3m', ... '1w') from Bitvavo, oldest first
+async function bvOHLC(s, interval, lim, end) {
+  const sec = interval === '1s' ? 1 : +Object.keys(NATIVE).find(k => NATIVE[k] === interval), base = sec === 1 ? 1 : BVN[sec] ? sec : 60;
+  let rows = await bvBars(s, base, base === sec ? lim : lim * sec / 60, end).catch(() => null);
+  if (!rows || base === sec) return rows && rows.slice(-lim);
+  const ms = sec * 1000, out = [];
+  for (const b of rows) { const t = Math.floor(b.t / ms) * ms, a = out[out.length - 1]; if (a && a.t === t) { a.h = Math.max(a.h, b.h); a.l = Math.min(a.l, b.l); a.c = b.c; a.v += b.v; } else out.push({...b, t}); }
+  return out.slice(-lim);
+}
 const C = {up:'#089981',down:'#f23645',mute:'#787b86',grid:'rgba(42,46,57,.55)',line:'#2a2e39',ink:'#d1d4dc',blue:'#2962ff',bg:'#131722',cross:'#9598a1',lab:'#363a45'};
 const MAXB = 14400;
 
@@ -367,12 +432,18 @@ try { MYCOINS = JSON.parse(localStorage.getItem('kps-coins') || '[]'); } catch (
 if (!Array.isArray(MYCOINS)) MYCOINS = [];
 const BASECOINS = COINS.slice();
 // a watchlist entry is [coin, name] (follows the list currency) or [coin, name, quote] (a fixed pair such as XRP/EUR)
+// source of a list entry: a fixed pair keeps its own (Binance if not stored), a coin follows the list source
+const mSrc = m => m[3] || (m[2] ? 'bn' : S.ls);
+const mSym = m => pairOf(m[0], m[2] || S.lq, mSrc(m));
 const rebuildCoins = () => { COINS = BASECOINS.concat(MYCOINS.filter(c => c[2] || !BASECOINS.some(b => b[0] === c[0]))); };
 rebuildCoins();
 if (!COINS.some(c => c[0] === S.coin)) { S.coin = 'BTC'; S.quote = S.lq === 'EUR' ? 'EUR' : 'USDT'; }
 const QUOTES = ['FDUSD', 'USDT', 'USDC', 'EUR', 'TRY', 'BRL', 'JPY', 'BTC', 'ETH', 'BNB'];
-if (!QUOTES.includes(S.quote)) S.quote = 'USDT';
-if (S.lq !== 'USDT' && S.lq !== 'EUR') S.lq = S.quote === 'EUR' ? 'EUR' : 'USDT';
+const BVQ = ['EUR', 'USDC']; // Bitvavo quotes
+if (S.src !== 'bv') S.src = 'bn'; // source of the open chart
+if (S.ls !== 'bv') S.ls = 'bn'; // source of the standard list
+if (!(S.src === 'bv' ? BVQ : QUOTES).includes(S.quote)) S.quote = S.src === 'bv' ? 'EUR' : 'USDT';
+if (S.ls === 'bv' ? !BVQ.includes(S.lq) : S.lq !== 'USDT' && S.lq !== 'EUR') S.lq = S.ls === 'bv' ? 'EUR' : S.quote === 'EUR' ? 'EUR' : 'USDT';
 if (!ivOk(S.iv)) S.iv = 1;
 S.ind = Object.assign({}, IND_DEF, S.ind || {});
 for (const k in IND_DEF) S.ind[k] = Object.assign({}, IND_DEF[k], S.ind[k] || {});
@@ -397,7 +468,7 @@ const fmtI = (v, d) => {
 };
 const pctS = p => (p >= 0 ? '+' : '') + p.toFixed(2).replace('.', ',') + '%';
 const hms = t => new Date(t).toLocaleTimeString('nl-NL', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
-const sym = () => S.coin + S.quote;
+const sym = () => pairOf(S.coin, S.quote, S.src); // the open chart: XRPUSDT (Binance) or XRP-EUR (Bitvavo)
 const tLabel = t => {
   const d = new Date(t);
   if (S.iv >= 86400) return d.toLocaleDateString('nl-NL', {day: 'numeric', month: 'short', year: 'numeric'});
@@ -420,7 +491,8 @@ function syncUi() {
   renderIvBar();
   $('mode').innerHTML = S.line ? ICON_L : ICON_C;
   $('symName').textContent = sym();
-  for (const b of $('quoteSeg').children) b.classList.toggle('on', b.dataset.q === S.lq);
+  $('quoteSeg').innerHTML = (S.ls === 'bv' ? BVQ : ['USDT', 'EUR']).map(q => `<button data-q="${q}" class="${q === S.lq ? 'on' : ''}">${q}</button>`).join('');
+  for (const b of $('srcSeg').children) b.classList.toggle('on', b.dataset.x === S.ls);
   for (const b of $('typeSeg').children) b.classList.toggle('on', +b.dataset.l === +S.line);
   for (const b of $('volSeg').children) b.classList.toggle('on', +b.dataset.v === +S.vol);
   for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.tab === S.tab);
@@ -432,6 +504,7 @@ function setTab(t) { S.tab = t; save(); syncUi(); }
 
 // ---------- chart data ----------
 async function getK(end, lim = 1000) {
+  if (S.src === 'bv') return bvBars(sym(), baseSec(S.iv), lim, end).catch(e => { if (e.message === 'symbol') throw e; return null; });
   const q = `/api/v3/klines?symbol=${sym()}&interval=${NATIVE[baseSec(S.iv)] || '1s'}&limit=${lim}` + (end ? `&endTime=${end}` : '');
   let err = null;
   for (const base of REST) {
@@ -495,7 +568,7 @@ async function load() {
         bars = []; setAll(false);
         try { localStorage.setItem(CACHE_KEY, JSON.stringify(cacheAll().filter(c => c.id.split('|')[0] !== sym()))); } catch (err) {}
       }
-      setStatus('bad', `${sym()} bestaat niet op Binance` + (S.quote === 'EUR' ? ' (probeer USDT in het menu)' : ''));
+      setStatus('bad', `${sym()} bestaat niet op ${EXN[S.src]}` + (S.quote === 'EUR' && S.src === 'bn' ? ' (probeer USDT in het menu)' : ''));
       return;
     }
     if (g !== gen) return;
@@ -564,6 +637,7 @@ function startPoll(g) {
 document.addEventListener('visibilitychange', () => { if (!document.hidden && stale()) catchUp(gen); });
 addEventListener('online', () => { if (stale()) catchUp(gen); });
 function connect(g) {
+  if (S.src === 'bv') return connectBv(g);
   const s = new WebSocket(`${WSS[wsIdx % WSS.length]}/ws/${sym().toLowerCase()}@kline_${NATIVE[baseSec(S.iv)] || '1s'}`);
   let got = false;
   ws = s;
@@ -583,6 +657,39 @@ function connect(g) {
     setTimeout(() => { if (g === gen) connect(g); }, Math.min(1000 * 2 ** retry++, 15000));
   };
 }
+
+// Bitvavo live: trades (seconds) or candles (minutes and up), plus the 24h ticker that comes every second:
+// that one also keeps the chart moving when nobody trades (flat candle per period)
+function connectBv(g) {
+  const s = new WebSocket(BVWS), m = sym(), base = baseSec(S.iv), ms = base * 1000;
+  let got = false;
+  ws = s;
+  s.onopen = () => s.send(JSON.stringify({action: 'subscribe', channels: [{name: 'trades', markets: [m]}, {name: 'ticker24h', markets: [m]}]}));
+  s.onmessage = e => {
+    if (g !== gen) return;
+    const d = JSON.parse(e.data);
+    if (d.event === 'subscribed') { setStatus('ok', 'live'); if (stale()) catchUp(g); return; }
+    if (!bars.length) return;
+    got = true; retry = 0; wsLive = true;
+    if (d.event === 'trade' && d.market === m) {
+      let a = bars[bars.length - 1];
+      if (d.timestamp < a.t) return;
+      const t = a.t + Math.floor((d.timestamp - a.t) / ms) * ms, p = +d.price, cnt = n => base < 60 ? (n || 0) + 1 : undefined;
+      if (t > a.t) { flatTo(t - ms, ms); a = bars[bars.length - 1]; }
+      if (t === a.t) upsert({t, o: a.o, h: Math.max(a.h, p), l: Math.min(a.l, p), c: p, v: a.v + +d.amount, n: cnt(a.n)});
+      else upsert({t, o: p, h: p, l: p, c: p, v: +d.amount, n: cnt(0)});
+    } else if (d.event === 'ticker24h') { const a = bars[bars.length - 1]; flatTo(a.t + Math.floor((Date.now() - a.t) / ms) * ms, ms); }
+  };
+  s.onclose = () => {
+    if (g !== gen) return;
+    wsLive = false;
+    if (retry >= 1) startPoll(g);
+    if (Date.now() - lastPoll > 5000) setStatus('bad', 'opnieuw verbinden…');
+    setTimeout(() => { if (g === gen) connect(g); }, Math.min(1000 * 2 ** retry++, 15000));
+  };
+}
+// periods without trades up to time t: flat candles at the last price
+function flatTo(t, ms) { const a = bars[bars.length - 1]; if (!a) return; for (let x = a.t + ms; x <= t; x += ms) upsert({t: x, o: a.c, h: a.c, l: a.c, c: a.c, v: 0, n: a.n == null ? undefined : 0}); }
 
 function upsert(b) {
   const last = bars[bars.length - 1];
@@ -618,12 +725,12 @@ function head() {
     const d = Math.floor(left / 86400), hh = Math.floor(left % 86400 / 3600), mm = Math.floor(left % 3600 / 60), ss = left % 60, z = n => String(n).padStart(2, '0');
     cd = `<span class="cd" title="Tijd tot deze kaars sluit">⏱ ${d ? d + 'd ' : ''}${d || hh ? hh + ':' + z(mm) : mm}:${z(ss)}</span>`;
   }
-  let h = `<div class="t"><b>${sym()}</b> · ${ivLabel(S.iv)} · Binance<span class="dot ${status.cls}"></span>${cd}<span class="chev" aria-hidden="true">▾</span> <span id="msg">${status.cls === 'ok' ? '' : status.text}</span></div>`;
+  let h = `<div class="t"><b>${sym()}</b> · ${ivLabel(S.iv)} · ${EXN[S.src]}<span class="dot ${status.cls}"></span>${cd}<span class="chev" aria-hidden="true">▾</span> <span id="msg">${status.cls === 'ok' ? '' : status.text}</span></div>`;
   $('legend').classList.toggle('min', !!S.legMin);
   if (b) {
     const d = prec, ch = b.c - b.o, cls = ch >= 0 ? 'up' : 'down';
     h += `<div class="${cls}"><span><i>O</i> ${fmt(b.o, d)}</span> <span><i>H</i> ${fmt(b.h, d)}</span> <span><i>L</i> ${fmt(b.l, d)}</span> <span><i>C</i> ${fmt(b.c, d)}</span> <span>${ch >= 0 ? '+' : ''}${fmt(ch, d)} (${pctS(ch / b.o * 100)})</span></div>`;
-    if (S.vol && !S.legMin) h += `<div><span><i>Vol</i> <span class="${cls}">${fmt(b.v, b.v >= 100 ? 0 : 4)}</span></span> <span><i>Trades</i> ${b.n}</span> <span><i>${b === last ? name : tLabel(b.t)}</i></span></div>`;
+    if (S.vol && !S.legMin) h += `<div><span><i>Vol</i> <span class="${cls}">${fmt(b.v, b.v >= 100 ? 0 : 4)}</span></span> <span><i>Trades</i> ${b.n ?? '–'}</span> <span><i>${b === last ? name : tLabel(b.t)}</i></span></div>`;
   }
   if (b && !S.legMin) h += indLegend(b.t);
   $('legend').innerHTML = h;
@@ -690,6 +797,13 @@ function setPrecision() {
   applyPrec();
 }
 async function loadTick(g) {
+  if (S.src === 'bv') {
+    try {
+      const j = await bvJson(`/markets?market=${sym()}`), ts = parseFloat(j.tickSize);
+      if (g === gen && ts > 0) { tickKnown = true; prec = Math.max(0, Math.round(-Math.log10(ts))); applyPrec(); }
+    } catch (e) {}
+    return;
+  }
   for (const base of REST) {
     try {
       const j = await (await fetch(`${base}/api/v3/exchangeInfo?symbol=${sym()}`)).json();
@@ -705,8 +819,8 @@ async function loadTick(g) {
 function aggregate() {
   const ms = S.iv * 1000, out = [];
   for (const b of bars) {
-    const t = native(S.iv) ? b.t : Math.floor(b.t / ms) * ms, a = out[out.length - 1];
-    if (a && a.t === t) { a.h = Math.max(a.h, b.h); a.l = Math.min(a.l, b.l); a.c = b.c; a.v += b.v; a.n += b.n; }
+    const t = baseSec(S.iv) === S.iv ? b.t : Math.floor(b.t / ms) * ms, a = out[out.length - 1];
+    if (a && a.t === t) { a.h = Math.max(a.h, b.h); a.l = Math.min(a.l, b.l); a.c = b.c; a.v += b.v; a.n = a.n == null || b.n == null ? undefined : a.n + b.n; }
     else out.push({t, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v, n: b.n});
   }
   return out;
@@ -759,11 +873,11 @@ const wro = new ResizeObserver(() => {
 wro.observe($('wrap'));
 
 function pushLive() {
-  const ms = S.iv * 1000, last = bars[bars.length - 1], t = native(S.iv) ? last.t : Math.floor(last.t / ms) * ms;
+  const ms = S.iv * 1000, last = bars[bars.length - 1], t = baseSec(S.iv) === S.iv ? last.t : Math.floor(last.t / ms) * ms;
   const a = {t, o: last.o, h: -Infinity, l: Infinity, c: last.c, v: 0, n: 0};
   for (let i = bars.length - 1; i >= 0 && bars[i].t >= t; i--) {
     const b = bars[i];
-    a.o = b.o; a.h = Math.max(a.h, b.h); a.l = Math.min(a.l, b.l); a.v += b.v; a.n += b.n;
+    a.o = b.o; a.h = Math.max(a.h, b.h); a.l = Math.min(a.l, b.l); a.v += b.v; a.n = a.n == null || b.n == null ? undefined : a.n + b.n;
   }
   const p = agg[agg.length - 1];
   if (p && p.t === t) agg[agg.length - 1] = a; else { agg.push(a); if (agg.length > MAXB) agg.shift(); }
@@ -773,41 +887,58 @@ function pushLive() {
 }
 
 // ---------- watchlist ----------
-let lws = null, lgen = 0, lretry = 0;
+let lws = null, lwsBv = null, lgen = 0, lretry = 0;
 function listItems() {
   const seen = new Set(), out = [];
   for (const m of COINS) {
-    const q = m[2] || S.lq, s = m[0] + q;
+    const q = m[2] || S.lq, src = mSrc(m), s = pairOf(m[0], q, src);
     if (seen.has(s)) { if (MYCOINS.includes(m)) out.find(x => x.s === s).mine = true; continue; }
-    seen.add(s); out.push({c: m[0], n: m[1], q, s, mine: MYCOINS.includes(m)});
+    seen.add(s); out.push({c: m[0], n: m[1], q, s, src, mine: MYCOINS.includes(m)});
   }
   return out;
 }
 function renderList() {
-  $('list').innerHTML = listItems().map(({c, n, q, s, mine}) => {
+  $('list').innerHTML = listItems().map(({c, n, q, s, src, mine}) => {
     const tk = tick[s];
     const p = tk ? (tk.c - tk.o) / tk.o * 100 : null;
-    return `<button class="row${c === S.coin && q === S.quote ? ' cur' : ''}" data-c="${c}" data-q="${q}"><span><b>${s}</b><small>${n}${mine ? ` <span class="del" data-del="${s}" role="button" aria-label="${c}/${q} verwijderen">verwijder</span>` : ''}</small></span><span class="p" id="p-${s}">${tk ? fmt(tk.c) : '–'}</span><span><span class="chip ${p == null ? 'nil' : p >= 0 ? 'up' : 'down'}" id="c-${s}">${p == null ? '–' : pctS(p)}</span></span></button>`;
+    return `<button class="row${c === S.coin && q === S.quote && src === S.src ? ' cur' : ''}" data-c="${c}" data-q="${q}" data-src="${src}"><span><b>${s}</b><small>${n}${src !== S.ls ? ' · ' + EXN[src] : ''}${mine ? ` <span class="del" data-del="${s}" role="button" aria-label="${c}/${q} verwijderen">verwijder</span>` : ''}</small></span><span class="p" id="p-${s}">${tk ? fmt(tk.c) : '–'}</span><span><span class="chip ${p == null ? 'nil' : p >= 0 ? 'up' : 'down'}" id="c-${s}">${p == null ? '–' : pctS(p)}</span></span></button>`;
   }).join('');
 }
 function listConnect() {
   const g = ++lgen;
-  if (lws) { lws.onclose = null; lws.close(); }
+  for (const x of [lws, lwsBv]) if (x) { x.onclose = null; x.close(); }
+  lws = lwsBv = null;
   const set = new Set(listItems().map(x => x.s)); set.add(sym());
   for (const a of alarms) if (!a.fired) set.add(a.s);
-  const streams = [...set].map(x => x.toLowerCase() + '@miniTicker').join('/');
-  const s = new WebSocket(`${WSS[wsIdx % WSS.length]}/stream?streams=${streams}`);
-  lws = s;
-  s.onmessage = e => {
-    if (g !== lgen) return;
-    lretry = 0;
-    const m = JSON.parse(e.data).data;
-    if (!m || !m.s) return;
-    lastL = Date.now();
-    applyTick(m.s, +m.c, +m.o);
-  };
-  s.onclose = () => { if (g === lgen) setTimeout(() => { if (g === lgen) listConnect(); }, Math.min(1000 * 2 ** lretry++, 15000)); };
-  listPoll([...set]);
+  const all = [...set], bn = all.filter(x => !isBv(x)), bv = all.filter(isBv);
+  const again = () => { if (g === lgen) setTimeout(() => { if (g === lgen) listConnect(); }, Math.min(1000 * 2 ** lretry++, 15000)); };
+  if (bn.length) {
+    const s = new WebSocket(`${WSS[wsIdx % WSS.length]}/stream?streams=${bn.map(x => x.toLowerCase() + '@miniTicker').join('/')}`);
+    lws = s;
+    s.onmessage = e => {
+      if (g !== lgen) return;
+      lretry = 0;
+      const m = JSON.parse(e.data).data;
+      if (!m || !m.s) return;
+      lastL.bn = Date.now();
+      applyTick(m.s, +m.c, +m.o);
+    };
+    s.onclose = again;
+  }
+  if (bv.length) { // Bitvavo sends the 24h ticker of every market once a second
+    const s = new WebSocket(BVWS);
+    lwsBv = s;
+    s.onopen = () => s.send(JSON.stringify({action: 'subscribe', channels: [{name: 'ticker24h', markets: bv}]}));
+    s.onmessage = e => {
+      if (g !== lgen) return;
+      const d = JSON.parse(e.data);
+      if (d.event !== 'ticker24h' || !Array.isArray(d.data)) return;
+      lretry = 0; lastL.bv = Date.now();
+      for (const x of d.data) applyTick(x.market, +x.last, +x.open);
+    };
+    s.onclose = again;
+  }
+  listPoll(all);
 }
 // a new price for the list, the header and the price alarms (c = last price, o = price 24 hours ago)
 function applyTick(sy, c, o) {
@@ -824,7 +955,7 @@ function applyTick(sy, c, o) {
   checkAlarms(sy, t.c);
 }
 // when the price stream is blocked (some networks) or silent: ask the prices every 4 seconds instead
-let lastL = 0, lpollOn = false, lpollSyms = [];
+const lastL = {bn: 0, bv: 0}; let lpollOn = false, lpollSyms = [];
 const lpollBad = new Set(); // pairs Binance does not know (any more): left out of the request
 async function listPoll(syms) {
   lpollSyms = syms;
@@ -833,16 +964,22 @@ async function listPoll(syms) {
   const get = async q => { for (const base of REST) { try { return await (await fetch(`${base}/api/v3/ticker/24hr?type=MINI&${q}`)).json(); } catch (e) {} } return null; };
   for (;;) {
     await new Promise(r => setTimeout(r, 4000));
-    if (document.hidden || Date.now() - lastL < 8000 || !lpollSyms.length) continue;
-    const syms = lpollSyms.filter(x => !lpollBad.has(x));
-    if (!syms.length) continue;
+    if (document.hidden || !lpollSyms.length) continue;
+    const quiet = k => Date.now() - lastL[k] >= 8000;
+    if (quiet('bv')) { // Bitvavo: one small request per pair
+      for (const x of lpollSyms.filter(x => isBv(x) && !lpollBad.has(x))) {
+        try { const j = await bvJson(`/ticker/24h?market=${x}`); if (j.errorCode === 205) lpollBad.add(x); else if (quiet('bv')) applyTick(x, +j.last, +j.open); } catch (e) {}
+      }
+    }
+    const syms = lpollSyms.filter(x => !isBv(x) && !lpollBad.has(x));
+    if (!syms.length || !quiet('bn')) continue;
     let j = await get('symbols=' + encodeURIComponent(JSON.stringify(syms)));
     if (!Array.isArray(j) && j && j.msg) { // one pair no longer exists: ask one by one and remember which
       const one = await Promise.all(syms.map(x => get('symbol=' + x)));
       one.forEach((x, i) => { if (x && x.msg && /symbol/i.test(x.msg)) lpollBad.add(syms[i]); });
       j = one.filter(x => x && x.symbol);
     }
-    if (Array.isArray(j) && Date.now() - lastL >= 8000) for (const x of j) applyTick(x.symbol, +x.lastPrice, +x.openPrice);
+    if (Array.isArray(j) && quiet('bn')) for (const x of j) applyTick(x.symbol, +x.lastPrice, +x.openPrice);
   }
 }
 
@@ -931,7 +1068,7 @@ function fire(a, price) {
   const msg = `${aText(a)} gekomen (nu ${a.k === 'rsi' ? fmt(price, 1) : fmt(price, a.d)})`;
   showToast(msg);
   beep();
-  try { if (navigator.vibrate) navigator.vibrate([400, 150, 400]); } catch (e) {}
+  try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate([400, 150, 400]); } catch (e) {}
   try { if (window.KoersApp) window.KoersApp.notify((a.k === 'rsi' ? 'RSI-alarm ' : 'Prijsalarm ') + a.s, msg); } catch (e) {}
 }
 let aMode = 'p';
@@ -1032,15 +1169,7 @@ function checkRsiLive() {
 }
 async function fetchRsi(s, iv, len) {
   const nat = NATIVE[iv], need = len * 4 + 2;
-  const get = async (interval, lim, end) => {
-    for (const base of REST) {
-      try {
-        const j = await (await fetch(`${base}/api/v3/klines?symbol=${s}&interval=${interval}&limit=${lim}` + (end ? `&endTime=${end}` : ''))).json();
-        if (Array.isArray(j)) return j.map(k => ({t: k[0], c: +k[4]}));
-      } catch (e) {}
-    }
-    return null;
-  };
+  const get = (interval, lim, end) => restOHLC(s, interval, lim, end);
   let rows = [];
   if (nat) rows = await get(nat, Math.min(1000, Math.max(need, len * 10))) || [];
   else {
@@ -1496,7 +1625,7 @@ function sigHit(a, st) {
   const msg = `${st.side > 0 ? 'LONG' : 'SHORT'}-signaal ${a.s} (${a.lab})${px(a.s) ? ' bij ' + px(a.s) : ''}`;
   showToast(msg, 15000);
   beep();
-  try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
+  try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate([200, 100, 200]); } catch (e) {}
   try { if (window.KoersApp) window.KoersApp.notify((st.side > 0 ? 'LONG ' : 'SHORT ') + a.s, msg); } catch (e) {}
   return true;
 }
@@ -1507,6 +1636,7 @@ function checkSigLive() {
   if (hit) { saveA(); renderAlarms(); }
 }
 async function restOHLC(s, interval, lim, end) {
+  if (isBv(s)) return bvOHLC(s, interval, lim, end);
   for (const base of REST) {
     try {
       const j = await (await fetch(`${base}/api/v3/klines?symbol=${s}&interval=${interval}&limit=${lim}` + (end ? `&endTime=${end}` : ''))).json();
@@ -1881,7 +2011,11 @@ function setTool(t) {
   $('dhint').hidden = !tool; $('dhint').textContent = tool ? HINTS[tool] : '';
   schedule();
 }
-function addDraw(g) { myDraws().push(g); saveD(); setTool(null); }
+// a drawing is placed when the finger touches the screen; the click the phone sends right after must not reach
+// what lies under it once drawing mode is off (the legend would open the indicator panel)
+let eatClick = 0;
+addEventListener('click', e => { if (Date.now() < eatClick && !e.target.closest('#dtools')) { e.stopPropagation(); e.preventDefault(); } eatClick = 0; }, true);
+function addDraw(g) { myDraws().push(g); saveD(); setTool(null); eatClick = Date.now() + 700; }
 function segDist(p, a, b) {
   const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy;
   const u = L ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L)) : 0;
@@ -1965,13 +2099,13 @@ $('live').addEventListener('click', () => chart.timeScale().scrollToRealTime());
 $('list').addEventListener('click', e => {
   const d = e.target.closest('[data-del]');
   if (d) {
-    const del = d.dataset.del, gone = MYCOINS.filter(m => m[0] + (m[2] || S.lq) === del);
+    const del = d.dataset.del, gone = MYCOINS.filter(m => mSym(m) === del);
     MYCOINS = MYCOINS.filter(m => !gone.includes(m)); localStorage.setItem('kps-coins', JSON.stringify(MYCOINS)); rebuildCoins();
-    if (sym() === del) { if (!COINS.some(m => m[0] === S.coin)) S.coin = 'BTC'; S.quote = S.lq; save(); load(); }
+    if (sym() === del) { if (!COINS.some(m => m[0] === S.coin)) S.coin = 'BTC'; S.quote = S.lq; S.src = S.ls; save(); load(); }
     renderList(); listConnect(); return;
   }
   const b = e.target.closest('.row'); if (!b) return;
-  S.coin = b.dataset.c; S.quote = b.dataset.q || S.lq; save(); setTool(null); setTab('chartView'); load();
+  S.coin = b.dataset.c; S.quote = b.dataset.q || S.lq; S.src = b.dataset.src || S.ls; save(); setTool(null); setTab('chartView'); load();
 });
 const findMsg = t => { $('findMsg').textContent = t; $('findMsg').hidden = !t; };
 $('find').addEventListener('submit', async e => {
@@ -1980,21 +2114,24 @@ $('find').addEventListener('submit', async e => {
   if (!parts.length) return;
   // what can be meant: "XRP/EUR" or "XRP EUR" (pair), "XRPEUR" (pair glued together), "SUI" (coin in the list currency)
   const tries = [];
-  if (parts.length >= 2 && !QUOTES.includes(parts[1])) { findMsg(`${parts[1]} als valuta kan niet. Kies uit: ${QUOTES.join(', ')}.`); return; }
+  const QL = S.ls === 'bv' ? BVQ : QUOTES, EX = EXN[S.ls];
+  if (parts.length >= 2 && !QL.includes(parts[1])) { findMsg(`${parts[1]} als valuta kan niet${S.ls === 'bv' ? ' op Bitvavo' : ''}. Kies uit: ${QL.join(', ')}.`); return; }
   if (parts.length >= 2) tries.push([parts[0], parts[1]]);
   else {
-    const w = parts.join(''), q = QUOTES.find(q => w.endsWith(q) && w.length > q.length);
+    const w = parts.join(''), q = QL.find(q => w.endsWith(q) && w.length > q.length);
     if (q) tries.push([w.slice(0, -q.length), q]);
     tries.push([w, null]);
   }
-  const has = (c, q) => listItems().some(x => x.c === c && x.q === (q || S.lq));
+  const has = (c, q) => listItems().some(x => x.c === c && x.q === (q || S.lq) && x.src === S.ls);
   const known = tries.find(([c, q]) => has(c, q));
   if (known) { findMsg(`${known[0]}/${known[1] || S.lq} staat al in je lijst.`); return; }
   findMsg('Zoeken…');
   let hit = null, net = false;
   for (const [c, q] of tries) {
     let ok = null;
-    for (const base of REST) {
+    if (S.ls === 'bv') {
+      try { const j = await bvJson(`/markets?market=${c}-${q || S.lq}`); ok = j.status === 'trading'; } catch (err) {}
+    } else for (const base of REST) {
       try {
         const r = await fetch(`${base}/api/v3/exchangeInfo?symbol=${c}${q || S.lq}`);
         const j = await r.json();
@@ -2006,18 +2143,25 @@ $('find').addEventListener('submit', async e => {
   }
   if (!hit) {
     const [c, q] = tries[0];
-    findMsg(net ? 'Geen verbinding met Binance. Probeer het later nog eens.' : `${c}${q ? '/' + q : ''} wordt niet verhandeld op Binance.` + (q ? '' : ` Een paar toevoegen kan zo: ${c}/EUR.`));
+    findMsg(net ? `Geen verbinding met ${EX}. Probeer het later nog eens.` : `${c}${q ? '/' + q : ''} wordt niet verhandeld op ${EX}.` + (q ? '' : ` Een paar toevoegen kan zo: ${c}/EUR.`));
     return;
   }
   const [c, q] = hit, name = (BASECOINS.find(b => b[0] === c) || MYCOINS.find(m => m[0] === c) || [c, c])[1];
-  MYCOINS.push(q && q !== S.lq ? [c, name, q] : [c, name]); localStorage.setItem('kps-coins', JSON.stringify(MYCOINS)); rebuildCoins();
+  MYCOINS.push(q && q !== S.lq ? (S.ls === 'bv' ? [c, name, q, 'bv'] : [c, name, q]) : [c, name]); localStorage.setItem('kps-coins', JSON.stringify(MYCOINS)); rebuildCoins();
   $('findIn').value = ''; findMsg(`${c}/${q || S.lq} toegevoegd.`);
   renderList(); listConnect();
-  const row = $('list').querySelector(`[data-c="${c}"][data-q="${q || S.lq}"]`); if (row) row.scrollIntoView({block: 'center'});
+  const row = $('list').querySelector(`[data-c="${c}"][data-q="${q || S.lq}"][data-src="${S.ls}"]`); if (row) row.scrollIntoView({block: 'center'});
 });
 $('quoteSeg').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b || (b.dataset.q === S.lq && b.dataset.q === S.quote)) return;
-  S.lq = S.quote = b.dataset.q; save(); load(); renderList(); listConnect();
+  const b = e.target.closest('button'); if (!b || (b.dataset.q === S.lq && b.dataset.q === S.quote && S.src === S.ls)) return;
+  S.lq = S.quote = b.dataset.q; S.src = S.ls; save(); load(); renderList(); listConnect();
+});
+$('srcSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.dataset.x === S.ls) return;
+  S.lqOf = Object.assign({}, S.lqOf, {[S.ls]: S.lq}); // each source keeps its own list currency
+  S.ls = S.src = b.dataset.x; S.lq = S.quote = (S.lqOf[S.ls] && (S.ls === 'bv' ? BVQ : ['USDT', 'EUR']).includes(S.lqOf[S.ls])) ? S.lqOf[S.ls] : S.ls === 'bv' ? 'EUR' : 'USDT';
+  if (!ivOk(S.iv)) S.iv = 60;
+  fixRange(); save(); syncUi(); load(); listConnect();
 });
 $('typeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.line = b.dataset.l === '1'; save(); syncUi(); applyType(); } });
 $('volSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.vol = b.dataset.v === '1'; save(); syncUi(); applyType(); schedule(); } });
