@@ -67,6 +67,13 @@ module.exports = function mockInit(opts) {
       const out = []; for (let i = lim - 1; i >= 0; i--) out.push(candle(info, last - i * sec, sec));
       return resp(out);
     }
+    if (url.pathname.endsWith('ticker/24hr')) { // type=MINI: last price and the price 24 hours ago
+      window.__net.t24 = (window.__net.t24 || 0) + 1;
+      const one = url.searchParams.get('symbol'), syms = one ? [one] : JSON.parse(url.searchParams.get('symbols') || '[]'), now = Date.now() / 1000 | 0;
+      if (syms.some(s => !parse(s))) return {ok: false, status: 400, json: async () => ({code: -1121, msg: 'Invalid symbol.'})};
+      const out = syms.map(s => { const i = parse(s); return {symbol: s, lastPrice: rnd(i, px(i, now)) + '', openPrice: rnd(i, px(i, now - 86400)) + ''}; });
+      return resp(one ? out[0] : out);
+    }
     if (url.pathname.endsWith('ticker/price')) {
       const syms = JSON.parse(url.searchParams.get('symbols') || '[]');
       return resp(syms.map(s => { const i = parse(s); return i ? {symbol: s, price: rnd(i, px(i, Date.now() / 1000 | 0)) + ''} : null; }).filter(Boolean));

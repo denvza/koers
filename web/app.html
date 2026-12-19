@@ -803,18 +803,47 @@ function listConnect() {
     lretry = 0;
     const m = JSON.parse(e.data).data;
     if (!m || !m.s) return;
-    const old = tick[m.s];
-    const t = tick[m.s] = {c: +m.c, o: +m.o};
-    const pe = $('p-' + m.s), ce = $('c-' + m.s);
-    if (pe) {
-      pe.textContent = fmt(t.c);
-      if (old && old.c !== t.c) { pe.className = 'p ' + (t.c > old.c ? 'fu' : 'fd'); setTimeout(() => { pe.className = 'p'; }, 30); }
-    }
-    if (ce) { const p = (t.c - t.o) / t.o * 100; ce.textContent = pctS(p); ce.className = 'chip ' + (p >= 0 ? 'up' : 'down'); }
-    if (m.s === sym()) schedule();
-    checkAlarms(m.s, t.c);
+    lastL = Date.now();
+    applyTick(m.s, +m.c, +m.o);
   };
   s.onclose = () => { if (g === lgen) setTimeout(() => { if (g === lgen) listConnect(); }, Math.min(1000 * 2 ** lretry++, 15000)); };
+  listPoll([...set]);
+}
+// a new price for the list, the header and the price alarms (c = last price, o = price 24 hours ago)
+function applyTick(sy, c, o) {
+  if (!(c > 0) || !(o > 0)) return;
+  const old = tick[sy];
+  const t = tick[sy] = {c, o};
+  const pe = $('p-' + sy), ce = $('c-' + sy);
+  if (pe) {
+    pe.textContent = fmt(t.c);
+    if (old && old.c !== t.c) { pe.className = 'p ' + (t.c > old.c ? 'fu' : 'fd'); setTimeout(() => { pe.className = 'p'; }, 30); }
+  }
+  if (ce) { const p = (t.c - t.o) / t.o * 100; ce.textContent = pctS(p); ce.className = 'chip ' + (p >= 0 ? 'up' : 'down'); }
+  if (sy === sym()) schedule();
+  checkAlarms(sy, t.c);
+}
+// when the price stream is blocked (some networks) or silent: ask the prices every 4 seconds instead
+let lastL = 0, lpollOn = false, lpollSyms = [];
+const lpollBad = new Set(); // pairs Binance does not know (any more): left out of the request
+async function listPoll(syms) {
+  lpollSyms = syms;
+  if (lpollOn) return;
+  lpollOn = true;
+  const get = async q => { for (const base of REST) { try { return await (await fetch(`${base}/api/v3/ticker/24hr?type=MINI&${q}`)).json(); } catch (e) {} } return null; };
+  for (;;) {
+    await new Promise(r => setTimeout(r, 4000));
+    if (document.hidden || Date.now() - lastL < 8000 || !lpollSyms.length) continue;
+    const syms = lpollSyms.filter(x => !lpollBad.has(x));
+    if (!syms.length) continue;
+    let j = await get('symbols=' + encodeURIComponent(JSON.stringify(syms)));
+    if (!Array.isArray(j) && j && j.msg) { // one pair no longer exists: ask one by one and remember which
+      const one = await Promise.all(syms.map(x => get('symbol=' + x)));
+      one.forEach((x, i) => { if (x && x.msg && /symbol/i.test(x.msg)) lpollBad.add(syms[i]); });
+      j = one.filter(x => x && x.symbol);
+    }
+    if (Array.isArray(j) && Date.now() - lastL >= 8000) for (const x of j) applyTick(x.symbol, +x.lastPrice, +x.openPrice);
+  }
 }
 
 // ---------- price alarms ----------
